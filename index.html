@@ -314,7 +314,7 @@ function renderSetup() {
   decorate();
   $('#setupBtn').onclick = function () {
     const b = this; b.disabled = true;
-    const logEl = $('#setupLog');
+    const logEl = $('#setupLog'); logEl.innerHTML = '';
     GateData.setupLists(function (m) { logEl.insertAdjacentHTML('beforeend', '<p class="sub">✓ ' + esc(m) + '</p>'); })
       .then(function () { logEl.insertAdjacentHTML('beforeend', '<p><a class="btn" href="' + esc(url('')) + '">افتح البرنامج</a></p>'); })
       .catch(function (e) { b.disabled = false; logEl.insertAdjacentHTML('beforeend', '<div class="msg err">' + esc(e.message) + '</div>'); });
@@ -654,6 +654,35 @@ function dt(ms) {
   return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ' + hhmm(ms);
 }
 
+function loadOptions() {
+  api('getOptionsAdmin').then(function (r) {
+    st.opts = r;
+    if (!$('#o_kind').options.length) {
+      $('#o_kind').innerHTML = r.kinds.map(function (k) { return '<option>' + esc(k) + '</option>'; }).join('');
+      $('#o_filter').innerHTML = '<option value="">كل الأنواع</option>' + r.kinds.map(function (k) { return '<option>' + esc(k) + '</option>'; }).join('');
+    }
+    drawOptions();
+  }).catch(handleErr);
+}
+
+function drawOptions() {
+  if (!st.opts) return;
+  const k = $('#o_filter').value, q = $('#o_q').value.trim();
+  const rows = st.opts.rows.filter(function (r) { return (!k || r.kind === k) && (!q || r.value.indexOf(q) >= 0); });
+  $('#o_list').innerHTML = rows.length ? '<table class="t"><thead><tr><th>القيمة</th><th>النوع</th><th></th></tr></thead><tbody>' +
+    rows.map(function (r) {
+      return '<tr><td>' + esc(r.value) + '</td><td>' + esc(r.kind) + '</td><td><button class="btn small" data-del="' + r.id + '" style="background:#f6dcdc;color:#8a1c1c">حذف</button></td></tr>';
+    }).join('') + '</tbody></table><p class="sub">' + rows.length + ' سطر</p>' : '<div class="empty">لا يوجد.</div>';
+  $$('[data-del]').forEach(function (b) {
+    b.onclick = function () {
+      const r = st.opts.rows.find(function (x) { return String(x.id) === b.dataset.del; });
+      if (!confirm('حذف «' + r.value + '» من ' + r.kind + '؟')) return;
+      b.disabled = true;
+      api('deleteOption', null, r.id).then(function () { toast('تم الحذف'); loadOptions(); }).catch(function (e) { b.disabled = false; handleErr(e); });
+    };
+  });
+}
+
 function renderManagerShell() {
   st.mFilter = 'all'; st.mSearch = '';
   $('#app').innerHTML =
@@ -661,7 +690,7 @@ function renderManagerShell() {
     '<span class="clock" id="clock"></span><button class="btn small" id="m_print">🖨 طباعة</button></header>' +
     '<main class="wide-main">' +
     '<div class="print-only rep-head" id="m_phead"></div>' +
-    '<div class="tabs"><button class="tab on" data-mt="live">المتابعة</button><button class="tab" data-mt="search">البحث في السجل والتعديل</button><button class="tab" data-mt="reports">التقارير</button></div>' +
+    '<div class="tabs"><button class="tab on" data-mt="live">المتابعة</button><button class="tab" data-mt="search">البحث في السجل والتعديل</button><button class="tab" data-mt="reports">التقارير</button><button class="tab" data-mt="lists">القوائم</button></div>' +
     '<section id="paneLive">' +
       '<div class="kpis" id="m_kpis"></div>' +
       '<div class="mrow"><div class="mpanel"><h2 style="color:var(--accent-ink)">التنبيهات <span class="count" id="m_acount">0</span></h2><div id="m_alerts"></div></div>' +
@@ -686,7 +715,14 @@ function renderManagerShell() {
       '<input id="r_c" placeholder="العميل (اختياري)" style="max-width:200px" list="dl_r_c">' +
       '<button class="btn small" id="r_go">عرض التقرير</button><button class="btn small dark" id="r_print">🖨 طباعة</button></div>' +
       '<div id="r_out"><div class="empty">اختر التقرير والفترة واكبس «عرض التقرير».</div></div>' +
-    '</div></section></main>' +
+    '</div></section>' +
+    '<section id="paneLists" class="hidden"><div class="mrow"><div class="mpanel"><h2>إضافة دفعة وحدة</h2>' +
+      '<p class="sub">اختر النوع، والصق الأسماء من Excel أو Google Sheets، كل اسم بسطر. الموجود من قبل بيتجاهله.</p>' +
+      '<select id="o_kind" style="width:100%;padding:12px;border:2px solid var(--line);border-radius:10px;font-size:18px;margin:8px 0"></select>' +
+      '<textarea id="o_text" rows="12" style="width:100%;padding:12px;border:2px solid var(--line);border-radius:10px;font-size:17px;font-family:inherit" placeholder="اسم في كل سطر"></textarea>' +
+      '<button class="btn wide" id="o_add" style="margin-top:10px">إضافة</button></div>' +
+      '<div class="mpanel"><h2>الموجود حالياً</h2><div class="fbar"><select id="o_filter" style="padding:10px;border:2px solid var(--line);border-radius:10px"></select>' +
+      '<input id="o_q" placeholder="بحث" autocomplete="off"></div><div id="o_list"><div class="empty">جارٍ التحميل…</div></div></div></div></section></main>' +
     '<datalist id="dl_r_c">' + ((st.cfg && st.cfg.customers) || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>';
   $$('[data-mt]').forEach(function (b) {
     b.onclick = function () {
@@ -695,6 +731,8 @@ function renderManagerShell() {
       $('#paneLive').classList.toggle('hidden', b.dataset.mt !== 'live');
       $('#paneSearch').classList.toggle('hidden', b.dataset.mt !== 'search');
       $('#paneReports').classList.toggle('hidden', b.dataset.mt !== 'reports');
+      $('#paneLists').classList.toggle('hidden', b.dataset.mt !== 'lists');
+      if (b.dataset.mt === 'lists') loadOptions();
     };
   });
   $$('[data-f]').forEach(function (b) {
@@ -715,6 +753,16 @@ function renderManagerShell() {
     $('#m_phead').innerHTML = st.mTab === 'reports' ? '' : '<h2>مونة · ' + (st.mTab === 'live' ? 'لوحة متابعة الأمن' : 'نتائج البحث') + '</h2><p>طُبع في ' + dt(nowMs()) + '</p>';
     printNow();
   };
+  $('#o_add').onclick = function () {
+    const btn = this; btn.disabled = true;
+    api('addOptions', null, $('#o_kind').value, $('#o_text').value).then(function (r) {
+      btn.disabled = false; $('#o_text').value = '';
+      toast('تمت إضافة ' + r.added + (r.dup ? ' (وتجاهل ' + r.dup + ' مكرر)' : ''));
+      $('#o_filter').value = $('#o_kind').value; loadOptions();
+    }).catch(function (e) { btn.disabled = false; handleErr(e); });
+  };
+  $('#o_filter').onchange = drawOptions;
+  $('#o_q').oninput = drawOptions;
   $('#s_go').onclick = runSearch;
   $('#s_q').onkeydown = function (e) { if (e.key === 'Enter') runSearch(); };
 }

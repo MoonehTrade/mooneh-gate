@@ -989,6 +989,48 @@
     return d;
   }
 
+  // ===================== إدارة القوائم (مدير الأمن) =====================
+
+  const OPTION_KINDS = ['عميل', 'صنف', 'نوع الكمية', 'غرف مونة 1', 'غرف مونة 3', 'غرف مونة 4'];
+
+  async function getOptionsAdmin() {
+    need(['manager']);
+    const rows = (await items('options')).map(function (r) { return { id: r.id, value: String(r.Title || ''), kind: String(r.Kind || '').trim() }; });
+    rows.sort(function (a, b) { return a.value.localeCompare(b.value, 'ar'); });
+    return { kinds: OPTION_KINDS.slice(), rows: rows };
+  }
+
+  async function addOptions(_, kind, text) {
+    need(['manager']);
+    kind = String(kind || '').trim();
+    if (OPTION_KINDS.indexOf(kind) < 0) throw new Error('اختر نوع القائمة.');
+    const existing = {};
+    (await items('options')).forEach(function (r) { existing[String(r.Kind || '').trim() + '|' + String(r.Title || '').trim()] = 1; });
+    const seen = {}, add = [];
+    let dup = 0;
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      const v = txt(line.split('\t')[0], 80);
+      if (!v) return;
+      if (existing[kind + '|' + v] || seen[v]) { dup++; return; }
+      seen[v] = 1; add.push({ Title: v, Kind: kind });
+    });
+    if (!add.length) throw new Error(dup ? 'كل الأسماء موجودة من قبل.' : 'الصق الأسماء أولاً، كل اسم بسطر.');
+    await createMany('options', add);
+    optionsCache = null;
+    await log('إضافة قائمة', kind + ': ' + add.length + ' سطر');
+    return { added: add.length, dup: dup };
+  }
+
+  async function deleteOption(_, id) {
+    need(['manager']);
+    const r = await item('options', id);
+    if (!r) return true;
+    await remove('options', id);
+    optionsCache = null;
+    await log('حذف من قائمة', String(r.Kind || '') + ': ' + String(r.Title || ''));
+    return true;
+  }
+
   async function setupLists(progress) {
     const say = progress || function () {};
     const sid = await site(SETUP_SCOPES);
@@ -1026,6 +1068,6 @@
     getConfig: getConfig, registerArrival: registerArrival, getGateState: getGateState, registerExit: registerExit,
     getHangarState: getHangarState, park: park, cancelPark: cancelPark, getDepartInfo: getDepartInfo, depart: depart,
     getManagerState: getManagerState, searchVisits: searchVisits, getVisit: getVisit, updateVisit: updateVisit, updateStop: updateStop,
-    addStop: addStop, getReportList: getReportList, getReport: getReport, setupLists: setupLists
+    addStop: addStop, getOptionsAdmin: getOptionsAdmin, addOptions: addOptions, deleteOption: deleteOption, getReportList: getReportList, getReport: getReport, setupLists: setupLists
   };
 })();
