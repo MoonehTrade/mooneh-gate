@@ -23,7 +23,7 @@
   const TRANSFER = 'نقل داخلي', BOTH = 'تنزيل + تحميل';
   const MOVES = ['تحميل', 'تنزيل'];
   const DEFAULT_UNITS = ['طبالي', 'كراتين', 'حبات'];
-  const ROLES = { gate: 'البوابة', hangar1: 'مونة 1', hangar3: 'مونة 3', hangar4: 'مونة 4', manager: 'مدير الأمن' };
+  const ROLES = { gate: 'البوابة', hangar1: 'مونة 1', hangar3: 'مونة 3', hangar4: 'مونة 4', manager: 'مدير الأمن', admin: 'مسؤول النظام' };
 
   // تعريف القوائم: [الاسم الداخلي، النوع، مفهرس، الاسم الظاهر]
   const LISTS = {
@@ -238,7 +238,7 @@
 
   function need(roles) {
     if (!user || !user.role) throw new Error('حسابك غير مضاف لصلاحيات البوابة.');
-    if (user.role === 'manager') return;
+    if (user.role === 'admin') return;
     if (roles.indexOf(user.role) < 0) throw new Error('ليس لديك صلاحية على هذه الشاشة.');
   }
   function needHangar(h) { need(['hangar' + Number(h)]); }
@@ -293,6 +293,9 @@
       else { const m = k.match(/^غرف مونة (\d)$/); if (m && out.rooms[m[1]]) out.rooms[m[1]].push(v); }
     });
     if (!out.units.length) out.units = DEFAULT_UNITS.slice();
+    const nat = function (a, b) { return a.localeCompare(b, 'ar', { numeric: true }); };
+    out.customers.sort(nat);
+    [1, 3, 4].forEach(function (h) { out.rooms[h].sort(nat); });
     optionsCache = out; optionsAt = Date.now();
     return out;
   }
@@ -996,7 +999,7 @@
   async function getOptionsAdmin() {
     need(['manager']);
     const rows = (await items('options')).map(function (r) { return { id: r.id, value: String(r.Title || ''), kind: String(r.Kind || '').trim() }; });
-    rows.sort(function (a, b) { return a.value.localeCompare(b.value, 'ar'); });
+    rows.sort(function (a, b) { return a.value.localeCompare(b.value, 'ar', { numeric: true }); });
     return { kinds: OPTION_KINDS.slice(), rows: rows };
   }
 
@@ -1055,9 +1058,9 @@
     }
     const users = await items('users');
     const me = String(account.username || '').toLowerCase();
-    if (!users.some(function (u) { return String(u.Title).toLowerCase() === me; })) {
-      await create('users', { Title: me, Role: 'manager', FullName: account.name || '' });
-      say('تمت إضافتك (' + me + ') كمدير أمن.');
+    if (!users.length) {
+      await create('users', { Title: me, Role: 'admin', FullName: account.name || '' });
+      say('تمت إضافتك (' + me + ') كمسؤول النظام.');
     }
     say('اكتمل الإعداد.');
     return true;

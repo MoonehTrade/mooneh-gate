@@ -255,7 +255,7 @@ function decorate() {
   const h = $('header.top');
   if (!h || !st.user || $('#who')) return;
   h.insertAdjacentHTML('beforeend', '<span class="who" id="who">' + esc(st.user.name || st.user.email) +
-    (st.user.role === 'manager' && BOOT.screen ? ' · <a href="' + esc(url('')) + '">الشاشات</a>' : '') +
+    (st.user.role === 'admin' && BOOT.screen ? ' · <a href="' + esc(url('')) + '">الشاشات</a>' : '') +
     ' · <button class="link-w" id="signout">تسجيل الخروج</button></span>');
   $('#signout').onclick = function () { GateData.signOut(); };
 }
@@ -269,7 +269,8 @@ function msgScreen(title, body) {
 function allowed(screen, h) {
   const r = st.user && st.user.role;
   if (!r) return false;
-  if (r === 'manager') return true;
+  if (r === 'admin') return true;
+  if (screen === 'manager') return r === 'manager';
   if (screen === 'gate') return r === 'gate';
   if (screen === 'hangar') return r === 'hangar' + h;
   return false;
@@ -290,7 +291,7 @@ function init() {
 
 function renderHome() {
   const r = st.user.role;
-  const own = r === 'gate' ? '?s=gate' : /^hangar(\d)$/.test(r) ? '?s=hangar&h=' + r.slice(6) : '';
+  const own = r === 'manager' ? '?s=manager' : r === 'gate' ? '?s=gate' : /^hangar(\d)$/.test(r) ? '?s=hangar&h=' + r.slice(6) : '';
   if (own) { location.replace(url(own)); return; }
   $('#app').innerHTML =
     '<header class="top"><div class="brand"><h1>مونة · حركة المركبات</h1><small>اختر الشاشة</small></div></header>' +
@@ -309,7 +310,7 @@ function renderSetup() {
   $('#app').innerHTML =
     '<header class="top"><div class="brand"><h1>إعداد البوابة لأول مرة</h1><small>مونة · حركة المركبات</small></div></header>' +
     '<div class="login panel" style="margin-top:40px;max-width:640px">' +
-    '<p>هذه الخطوة تنشئ قوائم البوابة في موقع SharePoint، وتضيفك (<b dir="ltr">' + esc(st.user.email) + '</b>) كمدير أمن. تُشغَّل مرة واحدة، وتشغيلها مرة ثانية لا يمسح أي بيانات.</p>' +
+    '<p>هذه الخطوة تنشئ قوائم البوابة في موقع SharePoint، وتضيفك (<b dir="ltr">' + esc(st.user.email) + '</b>) كمسؤول النظام إذا كانت قائمة المستخدمين فاضية. تُشغَّل مرة واحدة، وتشغيلها مرة ثانية لا يمسح أي بيانات.</p>' +
     '<button class="btn wide" id="setupBtn">إنشاء القوائم</button><div id="setupLog" style="margin-top:14px"></div></div>';
   decorate();
   $('#setupBtn').onclick = function () {
