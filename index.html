@@ -203,9 +203,9 @@
 <div id="modal" class="modal hidden"></div>
 <div id="toast" class="hidden"></div>
 
-<script src="config.js"></script>
+<script src="config.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.39.0/lib/msal-browser.min.js"></script>
-<script src="gate-data.js"></script>
+<script src="gate-data.js?v=3"></script>
 <script>
 const P = new URLSearchParams(location.search);
 const BOOT = {
@@ -662,7 +662,10 @@ function loadOptions() {
       $('#o_filter').innerHTML = '<option value="">كل الأنواع</option>' + r.kinds.map(function (k) { return '<option>' + esc(k) + '</option>'; }).join('');
     }
     drawOptions();
-  }).catch(handleErr);
+  }).catch(function (e) {
+    $('#o_list').innerHTML = '<div class="msg err">' + esc(e && e.message ? e.message : String(e)) + '</div>';
+    if (!window.GateData.getOptionsAdmin) $('#o_list').innerHTML = '<div class="msg err">ملف gate-data.js قديم. ارفع النسخة الجديدة على GitHub واعمل Ctrl+F5.</div>';
+  });
 }
 
 function drawOptions() {
