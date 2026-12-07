@@ -1,0 +1,1031 @@
+/*
+ * مونة · حركة المركبات — طبقة البيانات
+ * تسجيل الدخول بحساب Microsoft، والبيانات على قوائم SharePoint عبر Microsoft Graph.
+ * لا تعدّل هذا الملف؛ الإعدادات في config.js وفي قائمة GateSettings.
+ */
+(function () {
+  'use strict';
+
+  const CFG = window.GATE_CONFIG || {};
+  const TEST = window.GATE_TEST || null;
+  const GRAPH = 'https://graph.microsoft.com/v1.0';
+  const SCOPES = ['User.Read', 'Sites.ReadWrite.All'];
+  const SETUP_SCOPES = ['User.Read', 'Sites.Manage.All'];
+
+  const HANGARS = [
+    { id: 1, name: 'مونة 1', ramps: 8, full: true },
+    { id: 2, name: 'مونة 2', ramps: 8, full: false },
+    { id: 3, name: 'مونة 3', ramps: 6, full: true },
+    { id: 4, name: 'مونة 4', ramps: 6, full: true },
+    { id: 5, name: 'مونة 5', ramps: 6, full: false }
+  ];
+  const PURPOSES = ['تحميل', 'تنزيل', 'تنزيل + تحميل', 'نقل داخلي'];
+  const TRANSFER = 'نقل داخلي', BOTH = 'تنزيل + تحميل';
+  const MOVES = ['تحميل', 'تنزيل'];
+  const DEFAULT_UNITS = ['طبالي', 'كراتين', 'حبات'];
+  const ROLES = { gate: 'البوابة', hangar1: 'مونة 1', hangar3: 'مونة 3', hangar4: 'مونة 4', manager: 'مدير الأمن' };
+
+  // تعريف القوائم: [الاسم الداخلي، النوع، مفهرس، الاسم الظاهر]
+  const LISTS = {
+    visits: { name: 'GateVisits', title: 'رقم السيارة', cols: [
+      ['Driver', 'text', 0, 'السائق'], ['Customer', 'text', 0, 'العميل'], ['FirstHangar', 'number', 0, 'الهنجر الأول'],
+      ['Purpose', 'text', 0, 'الغاية'], ['Category', 'text', 0, 'الصنف الرئيسي'], ['Notes', 'text', 0, 'ملاحظات'],
+      ['Arrival', 'dateTime', 1, 'وقت الوصول'], ['Exit', 'dateTime', 1, 'وقت الخروج'], ['Status', 'text', 1, 'الحالة'],
+      ['Loc', 'text', 0, 'رمز الموقع'], ['ArrivalBy', 'text', 0, 'سجّل الوصول'], ['ExitBy', 'text', 0, 'سجّل الخروج']] },
+    stops: { name: 'GateStops', title: 'المحطة', cols: [
+      ['VisitId', 'number', 1, 'رقم الزيارة'], ['Plate', 'text', 0, 'رقم السيارة'], ['Hangar', 'number', 1, 'الهنجر'],
+      ['Ramp', 'number', 0, 'الرمبة'], ['Customer', 'text', 0, 'العميل'], ['Park', 'dateTime', 1, 'وقت الاصطفاف'],
+      ['Depart', 'dateTime', 0, 'وقت المغادرة'], ['Next', 'text', 0, 'الوجهة التالية'], ['Open', 'text', 1, 'على الرمبة'],
+      ['ParkBy', 'text', 0, 'سجّل الاصطفاف'], ['DepartBy', 'text', 0, 'سجّل المغادرة']] },
+    lines: { name: 'GateLines', title: 'الغرفة', cols: [
+      ['StopId', 'number', 1, 'رقم المحطة'], ['VisitId', 'number', 1, 'رقم الزيارة'], ['Plate', 'text', 0, 'رقم السيارة'],
+      ['Hangar', 'number', 0, 'الهنجر'], ['Customer', 'text', 0, 'العميل'], ['Qty', 'number', 0, 'العدد'],
+      ['Unit', 'text', 0, 'النوع'], ['Move', 'text', 0, 'الحركة'], ['Time', 'dateTime', 1, 'الوقت']] },
+    options: { name: 'GateOptions', title: 'القيمة', cols: [['Kind', 'text', 1, 'النوع']] },
+    users: { name: 'GateUsers', title: 'الإيميل', cols: [['Role', 'text', 0, 'الصلاحية'], ['FullName', 'text', 0, 'الاسم']] },
+    settings: { name: 'GateSettings', title: 'الإعداد', cols: [['Value', 'text', 0, 'القيمة']] },
+    log: { name: 'GateLog', title: 'العملية', cols: [
+      ['Device', 'text', 0, 'الجهاز'], ['By', 'text', 0, 'المستخدم'], ['Details', 'note', 0, 'التفاصيل'],
+      ['Time', 'dateTime', 1, 'الوقت'], ['VisitId', 'number', 1, 'رقم الزيارة']] }
+  };
+
+  const SETTINGS_DEFAULTS = [
+    ['تنبيه الانتظار قبل الرمبة (دقيقة)', '30'], ['تنبيه البقاء على الرمبة (دقيقة)', '120'],
+    ['تنبيه عدم الخروج بعد الانتهاء (دقيقة)', '30'], ['تنبيه التنقل بين الهناجر (دقيقة)', '30'],
+    ['تنبيه توقف التابلت (دقيقة)', '60'], ['بداية الدوام', '7:30 ص'], ['نهاية الدوام', '4:30 م'],
+    ['إيقاف التسجيل من', '11:55 م'], ['إيقاف التسجيل إلى', '12:05 ص']
+  ];
+
+  // ===================== أدوات عامة =====================
+
+  const pad = function (n) { return ('0' + n).slice(-2); };
+  function digits(s) {
+    return String(s == null ? '' : s)
+      .replace(/[٠-٩]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); })
+      .replace(/[۰-۹]/g, function (c) { return String(c.charCodeAt(0) - 0x06F0); });
+  }
+  function txt(v, max) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max || 120); }
+  function plate(p) { return digits(p).replace(/\s+/g, '').replace(/[–—_/]/g, '-').toUpperCase().slice(0, 20); }
+  function ms(v) { return v ? new Date(v).getTime() : 0; }
+  function iso(d) { return new Date(d).toISOString(); }
+  function dayKey(v) { const d = new Date(v); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function dayStart(key) { const p = key.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).getTime(); }
+  function todayStart() { return dayStart(dayKey(Date.now())); }
+  function t12(v) { const d = new Date(v), h = d.getHours(); return (h % 12 || 12) + ':' + pad(d.getMinutes()) + ' ' + (h < 12 ? 'ص' : 'م'); }
+  function dm(v) { const d = new Date(v); return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' ' + t12(v); }
+  function full(v) { const d = new Date(v); return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + t12(v); }
+  function show(v) { return v instanceof Date || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) ? full(v) : (v == null ? '' : String(v)); }
+  function m12(min) { const h = Math.floor(min / 60) % 24, m = min % 60; return (h % 12 || 12) + ':' + pad(m) + ' ' + (h < 12 ? 'ص' : 'م'); }
+  function minsBetween(a, b) { return Math.max(0, Math.round((b - a) / 60000)); }
+  function fmtMins(m) { return m == null ? '—' : (m < 60 ? m + ' د' : Math.floor(m / 60) + ' س ' + (m % 60) + ' د'); }
+  function localIso(v) { if (!v) return ''; const d = new Date(v); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function parseLocal(s, label) {
+    s = String(s || '').trim();
+    if (!s) return null;
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+    if (!m) throw new Error('صيغة الوقت غير صحيحة: ' + label);
+    return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  }
+  function minutesOfDay(v, d) {
+    const s = digits(v || '').toLowerCase();
+    const m = s.match(/(\d{1,2})[:.](\d{2})/);
+    if (!m) return d;
+    let h = Number(m[1]) % 24;
+    if (/م|pm|مساء/.test(s) && h < 12) h += 12;
+    if (/ص|am|صباح/.test(s) && h === 12) h = 0;
+    return h * 60 + Number(m[2]);
+  }
+  function num(v, d) { const n = Number(digits(v)); return isFinite(n) && n > 0 ? n : d; }
+  function hangar(id) { const h = HANGARS.filter(function (x) { return x.id === Number(id); })[0]; if (!h) throw new Error('رقم الهنجر غير صحيح.'); return h; }
+  function hName(id) { return hangar(id).name; }
+  function q(s) { return "'" + String(s).replace(/'/g, "''") + "'"; }
+  function F(name) { return 'fields/' + name; }
+
+  // ===================== تسجيل الدخول =====================
+
+  let msalApp = null, account = null, user = null, siteId = null;
+  const listIds = {};
+
+  async function signIn() {
+    if (TEST) { account = { username: TEST.email, name: TEST.name || TEST.email }; return account; }
+    if (!window.msal) throw new Error('تعذّر تحميل مكتبة تسجيل الدخول. تأكد من الاتصال بالإنترنت.');
+    if (!CFG.clientId || !CFG.tenantId) throw new Error('ملف config.js غير مكتمل: clientId و tenantId مطلوبان.');
+    msalApp = new msal.PublicClientApplication({
+      auth: { clientId: CFG.clientId, authority: 'https://login.microsoftonline.com/' + CFG.tenantId, redirectUri: location.origin + location.pathname },
+      cache: { cacheLocation: 'localStorage' }
+    });
+    await msalApp.initialize();
+    const res = await msalApp.handleRedirectPromise();
+    if (res && res.state && res.state !== location.search) history.replaceState(null, '', location.pathname + res.state);
+    account = res ? res.account : (msalApp.getAllAccounts()[0] || null);
+    if (!account) {
+      await msalApp.loginRedirect({ scopes: SCOPES, state: location.search, prompt: 'select_account' });
+      return null;
+    }
+    return account;
+  }
+
+  async function signOut() {
+    if (TEST) return;
+    await msalApp.logoutRedirect({ account: account, postLogoutRedirectUri: location.origin + location.pathname + location.search });
+  }
+
+  async function token(scopes) {
+    if (TEST) return 'test';
+    const req = { scopes: scopes || SCOPES, account: account };
+    try { return (await msalApp.acquireTokenSilent(req)).accessToken; }
+    catch (e) {
+      await msalApp.acquireTokenRedirect(Object.assign({ state: location.search }, req));
+      throw new Error('جارٍ تجديد تسجيل الدخول…');
+    }
+  }
+
+  async function graph(method, path, body, scopes, retry) {
+    const t = await token(scopes);
+    const r = await fetch(path.indexOf('http') === 0 ? path : GRAPH + path, {
+      method: method,
+      headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json', Prefer: 'HonorNonIndexedQueriesWarningMayFailRandomly' },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    if ((r.status === 429 || r.status === 503) && !retry) {
+      await new Promise(function (res) { setTimeout(res, 1500); });
+      return graph(method, path, body, scopes, true);
+    }
+    if (r.status === 204) return null;
+    const j = await r.json().catch(function () { return {}; });
+    if (!r.ok) {
+      const msg = (j.error && j.error.message) || ('HTTP ' + r.status);
+      if (r.status === 401 || r.status === 403) throw new Error('لا توجد صلاحية على موقع البوابة في SharePoint (' + msg + ')');
+      if (r.status === 404) throw new Error('غير موجود في SharePoint: ' + msg);
+      throw new Error('خطأ من SharePoint: ' + msg);
+    }
+    return j;
+  }
+
+  async function site(scopes) {
+    if (siteId) return siteId;
+    if (!CFG.siteHost || !CFG.sitePath) throw new Error('ملف config.js غير مكتمل: siteHost و sitePath مطلوبان.');
+    const s = await graph('GET', '/sites/' + CFG.siteHost + ':' + CFG.sitePath + '?$select=id', null, scopes);
+    siteId = s.id;
+    return siteId;
+  }
+
+  async function listId(k, scopes) {
+    if (listIds[k]) return listIds[k];
+    const sid = await site(scopes);
+    const r = await graph('GET', '/sites/' + sid + "/lists?$filter=displayName eq " + q(LISTS[k].name) + '&$select=id,displayName', null, scopes);
+    if (!r.value || !r.value.length) throw new Error('القائمة ' + LISTS[k].name + ' غير موجودة. افتح صفحة الإعداد (?s=setup) أولاً.');
+    listIds[k] = r.value[0].id;
+    return listIds[k];
+  }
+
+  function mapItem(it) { const f = Object.assign({}, it.fields || {}); f.id = Number(it.id); return f; }
+
+  async function items(k, filter) {
+    const lid = await listId(k);
+    let url = GRAPH + '/sites/' + siteId + '/lists/' + lid + '/items?$expand=fields&$top=999' + (filter ? '&$filter=' + encodeURIComponent(filter) : '');
+    const out = [];
+    while (url) {
+      const r = await graph('GET', url);
+      (r.value || []).forEach(function (it) { out.push(mapItem(it)); });
+      url = r['@odata.nextLink'] || null;
+    }
+    return out;
+  }
+
+  async function item(k, id) {
+    const lid = await listId(k);
+    try { return mapItem(await graph('GET', '/sites/' + siteId + '/lists/' + lid + '/items/' + Number(id) + '?$expand=fields')); }
+    catch (e) { if (/غير موجود/.test(e.message)) return null; throw e; }
+  }
+
+  async function create(k, fields) {
+    const lid = await listId(k);
+    return mapItem(await graph('POST', '/sites/' + siteId + '/lists/' + lid + '/items', { fields: fields }));
+  }
+
+  async function createMany(k, arr) {
+    const lid = await listId(k);
+    for (let i = 0; i < arr.length; i += 20) {
+      const chunk = arr.slice(i, i + 20);
+      const r = await graph('POST', '/$batch', { requests: chunk.map(function (f, j) {
+        return { id: String(j + 1), method: 'POST', url: '/sites/' + siteId + '/lists/' + lid + '/items', headers: { 'Content-Type': 'application/json' }, body: { fields: f } };
+      }) });
+      const bad = (r.responses || []).filter(function (x) { return x.status >= 300; });
+      if (bad.length) throw new Error('تعذّر حفظ بعض الأسطر: ' + ((bad[0].body && bad[0].body.error && bad[0].body.error.message) || bad[0].status));
+    }
+  }
+
+  async function update(k, id, fields) {
+    const lid = await listId(k);
+    return graph('PATCH', '/sites/' + siteId + '/lists/' + lid + '/items/' + Number(id) + '/fields', fields);
+  }
+
+  async function remove(k, id) {
+    const lid = await listId(k);
+    return graph('DELETE', '/sites/' + siteId + '/lists/' + lid + '/items/' + Number(id));
+  }
+
+  // ===================== المستخدم والصلاحيات =====================
+
+  async function loadUser() {
+    const email = String(account.username || '').toLowerCase();
+    const rows = await items('users');
+    const me = rows.filter(function (r) { return String(r.Title || '').trim().toLowerCase() === email; })[0];
+    user = { email: email, name: (me && me.FullName) || account.name || email, role: me ? String(me.Role || '').trim() : '' };
+    return user;
+  }
+
+  function need(roles) {
+    if (!user || !user.role) throw new Error('حسابك غير مضاف لصلاحيات البوابة.');
+    if (user.role === 'manager') return;
+    if (roles.indexOf(user.role) < 0) throw new Error('ليس لديك صلاحية على هذه الشاشة.');
+  }
+  function needHangar(h) { need(['hangar' + Number(h)]); }
+  function device() { return ROLES[user.role] || user.role || '—'; }
+
+  async function log(action, details, visitId) {
+    try { await create('log', { Title: action, Device: device(), By: user.email, Details: details, Time: iso(Date.now()), VisitId: visitId ? Number(visitId) : null }); }
+    catch (e) { /* السجل لا يوقف العملية */ }
+  }
+
+  // ===================== الإعدادات والقوائم =====================
+
+  let settingsCache = null, settingsAt = 0, optionsCache = null, optionsAt = 0;
+
+  async function settings() {
+    if (settingsCache && Date.now() - settingsAt < 60000) return settingsCache;
+    const out = {};
+    (await items('settings')).forEach(function (r) { out[String(r.Title || '').trim()] = r.Value; });
+    settingsCache = out; settingsAt = Date.now();
+    return out;
+  }
+
+  async function thresholds() {
+    const s = await settings();
+    return {
+      wait: num(s['تنبيه الانتظار قبل الرمبة (دقيقة)'], 30), ramp: num(s['تنبيه البقاء على الرمبة (دقيقة)'], 120),
+      done: num(s['تنبيه عدم الخروج بعد الانتهاء (دقيقة)'], 30), transit: num(s['تنبيه التنقل بين الهناجر (دقيقة)'], 30),
+      idle: num(s['تنبيه توقف التابلت (دقيقة)'], 60), start: minutesOfDay(s['بداية الدوام'], 450), end: minutesOfDay(s['نهاية الدوام'], 990)
+    };
+  }
+
+  async function openCheck() {
+    const s = await settings();
+    const from = minutesOfDay(s['إيقاف التسجيل من'], -1), to = minutesOfDay(s['إيقاف التسجيل إلى'], -1);
+    if (from < 0 || to < 0 || from === to) return;
+    const d = new Date(), now = d.getHours() * 60 + d.getMinutes();
+    const closed = from < to ? (now >= from && now < to) : (now >= from || now < to);
+    if (closed) throw new Error('التسجيل متوقف مؤقتاً من ' + m12(from) + ' حتى ' + m12(to) + '. حاول بعد ' + m12(to) + '.');
+  }
+
+  async function options() {
+    if (optionsCache && Date.now() - optionsAt < 300000) return optionsCache;
+    const out = { customers: [], categories: [], units: [], rooms: { 1: [], 3: [], 4: [] } };
+    const seen = {};
+    (await items('options')).sort(function (a, b) { return a.id - b.id; }).forEach(function (r) {
+      const v = txt(r.Title, 80), k = String(r.Kind || '').trim();
+      if (!v || seen[k + '|' + v]) return;
+      seen[k + '|' + v] = 1;
+      if (k === 'عميل') out.customers.push(v);
+      else if (k === 'صنف') out.categories.push(v);
+      else if (k === 'نوع الكمية') out.units.push(v);
+      else { const m = k.match(/^غرف مونة (\d)$/); if (m && out.rooms[m[1]]) out.rooms[m[1]].push(v); }
+    });
+    if (!out.units.length) out.units = DEFAULT_UNITS.slice();
+    optionsCache = out; optionsAt = Date.now();
+    return out;
+  }
+
+  // ===================== مساعدات الزيارة =====================
+
+  function kind(loc) { return String(loc || '').split('|')[0]; }
+  function locLabel(loc, hadStops) {
+    const p = String(loc || '').split('|');
+    switch (p[0]) {
+      case 'W': return hadStops ? 'في الطريق إلى ' + hName(p[1]) : 'بانتظار الرمبة · ' + hName(p[1]);
+      case 'R': return 'على رمبة ' + p[2] + ' · ' + hName(p[1]);
+      case 'D': return 'أنهت العمل · ' + hName(p[1]);
+      case 'G': return 'بوابة فقط · ' + hName(p[1]);
+      case 'X': return 'خرجت';
+      default: return '';
+    }
+  }
+  function byPark(a, b) { return ms(a.Park) - ms(b.Park); }
+  function groupBy(arr, key) { const g = {}; arr.forEach(function (x) { (g[x[key]] = g[x[key]] || []).push(x); }); return g; }
+  function sumLines(ls) {
+    const s = {};
+    ls.forEach(function (l) { const k = l.Move + ' ' + l.Unit; s[k] = (s[k] || 0) + Number(l.Qty || 0); });
+    return Object.keys(s).map(function (k) { const w = k.split(' '); return w[0] + ' ' + s[k] + ' ' + w.slice(1).join(' '); }).join('، ');
+  }
+  function cleanLines(arr, units, fixedMove) {
+    const out = (Array.isArray(arr) ? arr : []).map(function (x) {
+      return { room: txt(x.room, 40), qty: Number(digits(x.qty)), unit: txt(x.unit, 30), move: txt(x.move, 20) };
+    }).filter(function (x) { return x.room || x.qty; });
+    if (!out.length) throw new Error('أدخل غرفة وعدداً واحداً على الأقل.');
+    out.forEach(function (x, i) {
+      const n = 'السطر ' + (i + 1) + ': ';
+      if (!x.room) throw new Error(n + 'اختر الغرفة.');
+      if (!(x.qty > 0) || Math.floor(x.qty) !== x.qty) throw new Error(n + 'العدد يجب أن يكون رقماً صحيحاً أكبر من صفر.');
+      if (units.indexOf(x.unit) < 0) throw new Error(n + 'اختر النوع.');
+      if (fixedMove) x.move = fixedMove;
+      else if (MOVES.indexOf(x.move) < 0) throw new Error(n + 'اختر الحركة.');
+    });
+    return out;
+  }
+  async function openVisits() { return items('visits', F('Status') + " eq 'IN'"); }
+  async function stopsSince(t) { return items('stops', F('Park') + ' ge ' + q(iso(t))); }
+  async function visitStops(visitId) { return (await items('stops', F('VisitId') + ' eq ' + Number(visitId))).sort(byPark); }
+
+  // ===================== الواجهة العامة =====================
+
+  async function init() {
+    const acc = await signIn();
+    if (!acc) return null;
+    if ((new URLSearchParams(location.search)).get('s') === 'setup') {
+      user = { email: String(acc.username || '').toLowerCase(), name: acc.name || acc.username, role: 'setup' };
+      return user;
+    }
+    await loadUser();
+    return user;
+  }
+
+  async function getConfig() {
+    const o = await options();
+    return { hangars: HANGARS, purposes: PURPOSES, customers: o.customers, categories: o.categories, units: o.units, rooms: o.rooms,
+      user: user, roles: ROLES };
+  }
+
+  // ---------- البوابة ----------
+  async function registerArrival(_, d) {
+    need(['gate']);
+    await openCheck();
+    d = d || {};
+    const p = plate(d.plate), driver = txt(d.driver, 60), customer = txt(d.customer, 80), category = txt(d.category, 60);
+    const purpose = txt(d.purpose, 30), notes = txt(d.notes, 200);
+    if (!p) throw new Error('رقم السيارة مطلوب.');
+    if (!driver) throw new Error('اسم السائق مطلوب.');
+    if (!customer) throw new Error('العميل مطلوب.');
+    if (PURPOSES.indexOf(purpose) < 0) throw new Error('اختر الغاية.');
+    if (!category) throw new Error('الصنف الرئيسي مطلوب.');
+    const h = hangar(d.hangar);
+    if (purpose === TRANSFER && !h.full) throw new Error('النقل الداخلي متاح فقط بين مونة 1 و3 و4.');
+    const dup = (await openVisits()).some(function (v) { return plate(v.Title) === p; });
+    if (dup) throw new Error('السيارة ' + p + ' مسجّلة داخل الموقع ولم يُسجَّل خروجها.');
+    const v = await create('visits', { Title: p, Driver: driver, Customer: customer, FirstHangar: h.id, Purpose: purpose, Category: category,
+      Notes: notes, Arrival: iso(Date.now()), Status: 'IN', Loc: (h.full ? 'W|' : 'G|') + h.id, ArrivalBy: user.email });
+    await log('وصول', 'V-' + v.id + ' · ' + p + ' · ' + h.name, v.id);
+    return { id: v.id, plate: p, hangar: h.name };
+  }
+
+  async function getGateState() {
+    need(['gate']);
+    const t0 = todayStart();
+    const open = await openVisits();
+    const minArr = open.reduce(function (m, v) { return Math.min(m, ms(v.Arrival)); }, t0);
+    const res = await Promise.all([items('visits', F('Arrival') + ' ge ' + q(iso(t0))), items('visits', F('Exit') + ' ge ' + q(iso(t0))), stopsSince(minArr)]);
+    const sBy = groupBy(res[2], 'VisitId');
+    const inside = open.map(function (v) {
+      const n = (sBy[v.id] || []).length;
+      return { id: String(v.id), plate: String(v.Title), driver: String(v.Driver || ''), customer: String(v.Customer || ''), purpose: String(v.Purpose || ''),
+        arrival: ms(v.Arrival), kind: kind(v.Loc), label: locLabel(v.Loc, n > 0), stops: n };
+    }).sort(function (a, b) { return b.arrival - a.arrival; });
+    return { now: Date.now(), inside: inside, arrivedToday: res[0].length, exitedToday: res[1].length };
+  }
+
+  async function registerExit(_, visitId, force) {
+    need(['gate']);
+    await openCheck();
+    const v = await item('visits', visitId);
+    if (!v) throw new Error('الزيارة غير موجودة.');
+    if (v.Status !== 'IN') throw new Error('هذه السيارة مسجّل خروجها مسبقاً.');
+    const k = kind(v.Loc), p = String(v.Loc).split('|');
+    if (!force) {
+      if (k === 'R') return { needConfirm: true, message: 'السيارة ما زالت مسجّلة على رمبة ' + p[2] + ' في ' + hName(p[1]) + '. هل تريد تسجيل خروجها؟' };
+      if (k === 'W') {
+        const had = (await visitStops(visitId)).length > 0;
+        return { needConfirm: true, message: had ? 'السيارة مسجّلة في الطريق إلى ' + hName(p[1]) + '. هل تريد تسجيل خروجها؟'
+          : 'السيارة لم تُسجَّل على أي رمبة في ' + hName(p[1]) + '. هل تريد تسجيل خروجها؟' };
+      }
+    }
+    const now = iso(Date.now());
+    if (k === 'R' && p[3]) {
+      const s = await item('stops', p[3]);
+      if (s && s.Open === 'Y') await update('stops', s.id, { Depart: now, Next: 'خروج (سُجّل من البوابة)', Open: 'N', DepartBy: user.email });
+    }
+    await update('visits', v.id, { Exit: now, Status: 'OUT', Loc: 'X', ExitBy: user.email });
+    await log(force ? 'خروج (بتأكيد)' : 'خروج', 'V-' + v.id + ' · ' + v.Title, v.id);
+    return { ok: true, plate: String(v.Title) };
+  }
+
+  // ---------- الأمن الداخلي ----------
+  async function getHangarState(_, hid) {
+    needHangar(hid);
+    const h = hangar(hid);
+    const open = await openVisits();
+    const waitingV = open.filter(function (v) { return String(v.Loc) === 'W|' + h.id; });
+    const minArr = waitingV.reduce(function (m, v) { return Math.min(m, ms(v.Arrival)); }, Date.now());
+    const res = await Promise.all([
+      items('stops', F('Hangar') + ' eq ' + h.id + ' and ' + F('Open') + " eq 'Y'"),
+      waitingV.length ? stopsSince(minArr) : Promise.resolve([]),
+      waitingV.length ? items('lines', F('Time') + ' ge ' + q(iso(minArr))) : Promise.resolve([])
+    ]);
+    const sBy = groupBy(res[1], 'VisitId'), lBy = groupBy(res[2], 'StopId');
+    const vById = {}; open.forEach(function (v) { vById[v.id] = v; });
+    const waiting = waitingV.map(function (v) {
+      const vs = (sBy[v.id] || []).sort(byPark), prev = vs[vs.length - 1];
+      return { id: String(v.id), plate: String(v.Title), driver: String(v.Driver || ''), customer: String(prev ? prev.Customer : v.Customer),
+        purpose: String(v.Purpose || ''), category: String(v.Category || ''), since: prev ? ms(prev.Depart) : ms(v.Arrival),
+        from: prev ? hName(prev.Hangar) : '', fromQty: prev ? sumLines(lBy[prev.id] || []) : '' };
+    }).sort(function (a, b) { return a.since - b.since; });
+    const onRamp = res[0].map(function (s) {
+      const v = vById[s.VisitId] || {};
+      return { stopId: String(s.id), visitId: String(s.VisitId), plate: String(s.Plate), ramp: Number(s.Ramp), customer: String(s.Customer || ''),
+        purpose: String(v.Purpose || ''), category: String(v.Category || ''), since: ms(s.Park) };
+    }).sort(function (a, b) { return a.ramp - b.ramp; });
+    return { now: Date.now(), hangar: h, waiting: waiting, onRamp: onRamp, busy: onRamp.map(function (x) { return x.ramp; }) };
+  }
+
+  async function park(_, visitId, hid, ramp) {
+    needHangar(hid);
+    await openCheck();
+    const h = hangar(hid);
+    ramp = Number(ramp);
+    if (!(ramp >= 1 && ramp <= h.ramps)) throw new Error('رقم الرمبة غير صحيح.');
+    const v = await item('visits', visitId);
+    if (!v || v.Status !== 'IN' || String(v.Loc) !== 'W|' + h.id) throw new Error('السيارة لم تعد في قائمة الانتظار. حدّث الشاشة.');
+    const busy = await items('stops', F('Hangar') + ' eq ' + h.id + ' and ' + F('Open') + " eq 'Y'");
+    if (busy.some(function (s) { return Number(s.Ramp) === ramp; })) throw new Error('الرمبة ' + ramp + ' مشغولة.');
+    const prev = (await visitStops(visitId)).pop();
+    const s = await create('stops', { Title: h.name + ' · رمبة ' + ramp, VisitId: v.id, Plate: v.Title, Hangar: h.id, Ramp: ramp,
+      Customer: prev ? prev.Customer : v.Customer, Park: iso(Date.now()), Open: 'Y', ParkBy: user.email });
+    await update('visits', v.id, { Loc: ['R', h.id, ramp, s.id].join('|') });
+    await log('اصطفاف', 'S-' + s.id + ' · ' + v.Title + ' · ' + h.name + ' رمبة ' + ramp, v.id);
+    return { ok: true, stopId: s.id };
+  }
+
+  async function cancelPark(_, stopId) {
+    const s = await item('stops', stopId);
+    if (!s || s.Open !== 'Y') throw new Error('لا يمكن التراجع عن هذه المحطة.');
+    needHangar(s.Hangar);
+    await openCheck();
+    await remove('stops', s.id);
+    await update('visits', s.VisitId, { Loc: 'W|' + s.Hangar });
+    await log('تراجع عن اصطفاف', 'S-' + s.id + ' · ' + s.Plate, s.VisitId);
+    return { ok: true };
+  }
+
+  async function getDepartInfo(_, stopId) {
+    const s = await item('stops', stopId);
+    if (!s || s.Open !== 'Y') throw new Error('هذه السيارة لم تعد على الرمبة. حدّث الشاشة.');
+    needHangar(s.Hangar);
+    const v = await item('visits', s.VisitId);
+    const vs = await visitStops(s.VisitId);
+    const index = vs.map(function (x) { return x.id; }).indexOf(s.id);
+    const purpose = String(v.Purpose);
+    let move = purpose;
+    if (purpose === TRANSFER) move = index === 0 ? 'تحميل' : 'تنزيل';
+    if (purpose === BOTH) move = 'تنزيل';
+    const o = await options();
+    return { stopId: String(s.id), plate: String(s.Plate), hangar: Number(s.Hangar), ramp: Number(s.Ramp), customer: String(s.Customer || ''),
+      purpose: purpose, category: String(v.Category || ''), stopIndex: index, defaultMove: move, chooseMove: purpose === TRANSFER || purpose === BOTH,
+      destinations: purpose === TRANSFER ? HANGARS.filter(function (x) { return x.full && x.id !== Number(s.Hangar); }).map(function (x) { return { id: x.id, name: x.name }; }) : [],
+      rooms: o.rooms[s.Hangar] || [], units: o.units, customers: o.customers };
+  }
+
+  async function depart(_, stopId, d) {
+    d = d || {};
+    const s = await item('stops', stopId);
+    if (!s || s.Open !== 'Y') throw new Error('هذه السيارة لم تعد على الرمبة. حدّث الشاشة.');
+    needHangar(s.Hangar);
+    await openCheck();
+    const v = await item('visits', s.VisitId);
+    const h = hangar(s.Hangar), purpose = String(v.Purpose);
+    const customer = txt(d.customer, 80) || String(s.Customer);
+    const o = await options();
+    const lines = cleanLines(d.lines, o.units, purpose === TRANSFER || purpose === BOTH ? null : purpose);
+    let next = 'exit';
+    if (purpose === TRANSFER && d.next && d.next !== 'exit') {
+      const nh = hangar(d.next);
+      if (!nh.full || nh.id === h.id) throw new Error('وجهة غير صحيحة.');
+      next = nh.id;
+    }
+    const now = iso(Date.now());
+    await update('stops', s.id, { Customer: customer, Depart: now, Next: next === 'exit' ? 'خروج' : hName(next), Open: 'N', DepartBy: user.email });
+    await createMany('lines', lines.map(function (x) {
+      return { Title: x.room, StopId: s.id, VisitId: v.id, Plate: v.Title, Hangar: h.id, Customer: customer, Qty: x.qty, Unit: x.unit, Move: x.move, Time: now };
+    }));
+    await update('visits', v.id, { Loc: next === 'exit' ? 'D|' + h.id : 'W|' + next });
+    await log('مغادرة رمبة', 'S-' + s.id + ' · ' + v.Title + ' · ' + (next === 'exit' ? 'إلى الخروج' : 'إلى ' + hName(next)) + ' · ' +
+      lines.map(function (x) { return x.room + ': ' + x.qty + ' ' + x.unit + ' ' + x.move; }).join('، '), v.id);
+    return { ok: true, next: next === 'exit' ? 'الخروج' : hName(next) };
+  }
+
+  // ---------- مدير الأمن: المتابعة ----------
+  async function getManagerState() {
+    need(['manager']);
+    const T = await thresholds();
+    const now = Date.now(), t0 = todayStart();
+    const open = await openVisits();
+    const minArr = open.reduce(function (m, v) { return Math.min(m, ms(v.Arrival)); }, t0);
+    const res = await Promise.all([
+      items('visits', F('Arrival') + ' ge ' + q(iso(t0))), items('visits', F('Exit') + ' ge ' + q(iso(t0))),
+      stopsSince(Math.min(minArr, t0 - 86400000)), items('log', F('Time') + ' ge ' + q(iso(t0)))
+    ]);
+    const arrivedToday = res[0], exitedToday = res[1], stops = res[2], logs = res[3];
+    const sBy = groupBy(stops, 'VisitId');
+    Object.keys(sBy).forEach(function (k) { sBy[k].sort(byPark); });
+    const vById = {}; open.concat(arrivedToday, exitedToday).forEach(function (v) { vById[v.id] = v; });
+    const kpi = { inside: open.length, waiting: 0, onRamp: 0, done: 0, arrived: arrivedToday.length, exited: exitedToday.length };
+    const alerts = [], lateVisit = {};
+
+    const board = HANGARS.filter(function (h) { return h.full; }).map(function (h) {
+      const ramps = []; for (let r = 1; r <= h.ramps; r++) ramps.push({ ramp: r, busy: false });
+      return { id: h.id, name: h.name, ramps: ramps, busy: 0 };
+    });
+    stops.forEach(function (s) {
+      if (s.Open !== 'Y') return;
+      const b = board.filter(function (x) { return x.id === Number(s.Hangar); })[0];
+      const slot = b && b.ramps[Number(s.Ramp) - 1];
+      if (!slot) return;
+      const v = vById[s.VisitId] || {}, m = minsBetween(ms(s.Park), now);
+      Object.assign(slot, { busy: true, plate: String(s.Plate), purpose: String(v.Purpose || ''), visitId: String(s.VisitId), mins: m, late: m > T.ramp });
+      b.busy++;
+      if (slot.late) {
+        lateVisit[s.VisitId] = true;
+        alerts.push({ level: 2, visitId: String(s.VisitId), plate: String(s.Plate), mins: m, title: 'على رمبة ' + s.Ramp + ' · ' + hName(s.Hangar),
+          note: 'اصطفت ' + t12(s.Park) + ' · ' + (s.Customer || ''), tag: 'على الرمبة ' + fmtMins(m) });
+      }
+    });
+
+    const inside = open.map(function (v) {
+      const vs = sBy[v.id] || [], last = vs[vs.length - 1], k = kind(v.Loc), p = String(v.Loc).split('|');
+      const prevDay = ms(v.Arrival) < t0;
+      if (k === 'W') kpi.waiting++;
+      if (k === 'R') kpi.onRamp++;
+      if (k === 'D' || k === 'G') kpi.done++;
+      if (prevDay) {
+        lateVisit[v.id] = true;
+        alerts.push({ level: 2, visitId: String(v.id), plate: String(v.Title), mins: minsBetween(ms(v.Arrival), now), title: 'داخل الموقع من يوم سابق',
+          note: 'وصلت ' + dm(v.Arrival) + ' · لم يُسجَّل خروجها', tag: 'منذ ' + fmtMins(minsBetween(ms(v.Arrival), now)) });
+      } else if (k === 'W') {
+        const since = last ? ms(last.Depart) : ms(v.Arrival), m = minsBetween(since, now);
+        if (m > (last ? T.transit : T.wait)) {
+          lateVisit[v.id] = true;
+          alerts.push({ level: 1, visitId: String(v.id), plate: String(v.Title), mins: m, title: last ? 'في الطريق إلى ' + hName(p[1]) : 'بانتظار رمبة · ' + hName(p[1]),
+            note: (last ? 'غادرت ' + hName(last.Hangar) + ' ' : 'وصلت ') + t12(since), tag: (last ? 'بالطريق ' : 'ينتظر ') + fmtMins(m) });
+        }
+      } else if (k === 'D' && last) {
+        const m = minsBetween(ms(last.Depart), now);
+        if (m > T.done) {
+          lateVisit[v.id] = true;
+          alerts.push({ level: 1, visitId: String(v.id), plate: String(v.Title), mins: m, title: 'أنهت العمل · ' + hName(p[1]),
+            note: 'غادرت الرمبة ' + t12(last.Depart) + ' · لم تخرج من البوابة', tag: fmtMins(m) + ' بعد الانتهاء' });
+        }
+      }
+      return { id: String(v.id), plate: String(v.Title), customer: String(last ? last.Customer : v.Customer), driver: String(v.Driver || ''),
+        purpose: String(v.Purpose || ''), kind: k, label: locLabel(v.Loc, vs.length > 0) + (v.Purpose === TRANSFER && k === 'R' ? ' · المحطة ' + vs.length : ''),
+        arrival: ms(v.Arrival), mins: minsBetween(ms(v.Arrival), now) };
+    });
+    inside.forEach(function (x) { x.late = !!lateVisit[x.id]; });
+    inside.sort(function (a, b) { return (b.late - a.late) || (a.arrival - b.arrival); });
+
+    const exited = exitedToday.map(function (v) {
+      const xs = sBy[v.id] || [];
+      const fh = hangar(v.FirstHangar);
+      return { id: String(v.id), plate: String(v.Title), customer: String(v.Customer || ''), driver: String(v.Driver || ''), purpose: String(v.Purpose || ''),
+        arrival: ms(v.Arrival), exit: ms(v.Exit), mins: minsBetween(ms(v.Arrival), ms(v.Exit)),
+        label: xs.length ? xs.map(function (s) { return hName(s.Hangar); }).join(' ← ') : (fh.full ? 'بدون محطات مسجّلة' : 'بوابة فقط · ' + fh.name),
+        noStops: !xs.length && fh.full };
+    }).sort(function (a, b) { return b.exit - a.exit; });
+
+    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+    const inHours = nowMin >= T.start && nowMin <= T.end;
+    const startToday = t0 + T.start * 60000;
+    const lastAct = {};
+    logs.forEach(function (r) { lastAct[r.Device] = Math.max(lastAct[r.Device] || 0, ms(r.Time)); });
+    const devices = ['البوابة', 'مونة 1', 'مونة 3', 'مونة 4'].map(function (d) {
+      const last = lastAct[d] || 0, ref = Math.max(last, startToday), idle = inHours && minsBetween(ref, now) > T.idle;
+      if (idle) alerts.push({ level: 1, device: d, mins: minsBetween(ref, now), title: 'تابلت ' + d + ' · لا حركة مسجّلة',
+        note: last ? 'آخر عملية ' + dm(last) : 'لا توجد عمليات اليوم', tag: 'منذ ' + fmtMins(minsBetween(ref, now)) });
+      return { name: d, last: last, idle: idle };
+    });
+    alerts.sort(function (a, b) { return (b.level - a.level) || (b.mins - a.mins); });
+
+    const hours = []; for (let i = 0; i < 24; i++) hours.push(0);
+    let transfers = 0;
+    arrivedToday.forEach(function (v) { hours[new Date(v.Arrival).getHours()]++; if (v.Purpose === TRANSFER) transfers++; });
+    const waits = [], rampsM = [], totals = [];
+    exitedToday.forEach(function (v) { totals.push(minsBetween(ms(v.Arrival), ms(v.Exit))); });
+    Object.keys(sBy).forEach(function (vid) {
+      const v = vById[vid];
+      sBy[vid].forEach(function (s, i) {
+        if (i === 0 && v && ms(s.Park) >= t0) waits.push(minsBetween(ms(v.Arrival), ms(s.Park)));
+        if (s.Depart && ms(s.Depart) >= t0) rampsM.push(minsBetween(ms(s.Park), ms(s.Depart)));
+      });
+    });
+    const avg = function (a) { return a.length ? Math.round(a.reduce(function (x, y) { return x + y; }, 0) / a.length) : null; };
+    return { now: now, kpi: kpi, alerts: alerts, board: board, inside: inside, exited: exited, devices: devices, T: T,
+      stats: { avgWait: avg(waits), avgRamp: avg(rampsM), avgTotal: avg(totals), transfers: transfers, hours: hours } };
+  }
+
+  // ---------- مدير الأمن: البحث وبطاقة الزيارة ----------
+  async function searchVisits(_, qtext, from, to) {
+    need(['manager']);
+    const qq = /\d/.test(qtext || '') ? plate(qtext) : txt(qtext, 60);
+    const fromT = from ? dayStart(from) : Date.now() - 90 * 86400000;
+    const toT = to ? dayStart(to) + 86400000 : Date.now() + 60000;
+    const list = await items('visits', F('Arrival') + ' ge ' + q(iso(fromT)) + ' and ' + F('Arrival') + ' lt ' + q(iso(toT)));
+    return list.filter(function (v) {
+      return !qq || (plate(v.Title) + ' ' + v.Driver + ' ' + v.Customer + ' V-' + v.id).indexOf(qq) >= 0;
+    }).sort(function (a, b) { return ms(b.Arrival) - ms(a.Arrival); }).slice(0, 300).map(function (v) {
+      return { id: String(v.id), plate: String(v.Title), driver: String(v.Driver || ''), customer: String(v.Customer || ''), purpose: String(v.Purpose || ''),
+        arrival: ms(v.Arrival), exit: ms(v.Exit), status: v.Status === 'IN' ? 'داخل الموقع' : 'خرج', first: hName(v.FirstHangar) };
+    });
+  }
+
+  async function getVisit(_, id) {
+    need(['manager']);
+    const v = await item('visits', id);
+    if (!v) throw new Error('الزيارة غير موجودة.');
+    const res = await Promise.all([visitStops(id), items('lines', F('VisitId') + ' eq ' + Number(id)), items('log', F('VisitId') + ' eq ' + Number(id)), options()]);
+    const lBy = groupBy(res[1], 'StopId');
+    const stops = res[0].map(function (s, i) {
+      return { id: String(s.id), index: i, hangar: Number(s.Hangar), hangarName: hName(s.Hangar), ramps: hangar(s.Hangar).ramps, ramp: Number(s.Ramp),
+        customer: String(s.Customer || ''), park: ms(s.Park), parkIso: localIso(s.Park), depart: ms(s.Depart), departIso: localIso(s.Depart),
+        next: String(s.Next || ''), parkBy: String(s.ParkBy || ''), departBy: String(s.DepartBy || ''), open: s.Open === 'Y',
+        lines: (lBy[s.id] || []).sort(function (a, b) { return a.id - b.id; }).map(function (l) { return { room: String(l.Title), qty: Number(l.Qty), unit: String(l.Unit), move: String(l.Move) }; }) };
+    });
+    const o = res[3];
+    return { id: String(v.id), plate: String(v.Title), driver: String(v.Driver || ''), customer: String(v.Customer || ''), first: Number(v.FirstHangar),
+      firstName: hName(v.FirstHangar), purpose: String(v.Purpose || ''), category: String(v.Category || ''), notes: String(v.Notes || ''),
+      arrival: ms(v.Arrival), arrivalIso: localIso(v.Arrival), exit: ms(v.Exit), exitIso: localIso(v.Exit), status: v.Status === 'IN' ? 'داخل الموقع' : 'خرج',
+      arrivalBy: String(v.ArrivalBy || ''), exitBy: String(v.ExitBy || ''), label: locLabel(v.Loc, stops.length > 0), stops: stops,
+      history: res[2].sort(function (a, b) { return ms(a.Time) - ms(b.Time); }).map(function (r) {
+        return { time: ms(r.Time), action: String(r.Title), device: String(r.Device || ''), by: String(r.By || ''), details: String(r.Details || '') }; }),
+      purposes: PURPOSES, units: o.units, rooms: o.rooms, customers: o.customers, categories: o.categories,
+      hangars: HANGARS.filter(function (h) { return h.full; }) };
+  }
+
+  function diff(before, after) {
+    return Object.keys(after).filter(function (k) { return String(before[k]) !== String(after[k]); })
+      .map(function (k) { return k + ': «' + before[k] + '» ← «' + after[k] + '»'; }).join(' · ');
+  }
+
+  async function updateVisit(_, id, d, reason) {
+    need(['manager']);
+    reason = txt(reason, 200); d = d || {};
+    const v = await item('visits', id);
+    if (!v) throw new Error('الزيارة غير موجودة.');
+    const nv = { plate: plate(d.plate), driver: txt(d.driver, 60), customer: txt(d.customer, 80), purpose: txt(d.purpose, 30),
+      category: txt(d.category, 60), notes: txt(d.notes, 200), arrival: parseLocal(d.arrival, 'وقت الوصول'), exit: parseLocal(d.exit, 'وقت الخروج') };
+    if (!nv.plate || !nv.driver || !nv.customer || !nv.category) throw new Error('رقم السيارة والسائق والعميل والصنف مطلوبة.');
+    if (PURPOSES.indexOf(nv.purpose) < 0) throw new Error('الغاية غير صحيحة.');
+    if (nv.purpose === TRANSFER && !hangar(v.FirstHangar).full) throw new Error('النقل الداخلي متاح فقط بين مونة 1 و3 و4.');
+    if (!nv.arrival) throw new Error('وقت الوصول مطلوب.');
+    if (v.Exit && !nv.exit) throw new Error('لا يمكن مسح وقت الخروج.');
+    if (nv.exit && nv.exit < nv.arrival) throw new Error('وقت الخروج قبل وقت الوصول.');
+    if (nv.plate !== plate(v.Title) && v.Status === 'IN') {
+      const dup = (await openVisits()).some(function (x) { return x.id !== v.id && plate(x.Title) === nv.plate; });
+      if (dup) throw new Error('يوجد سيارة أخرى بنفس الرقم داخل الموقع.');
+    }
+    const before = { 'رقم السيارة': v.Title, 'السائق': v.Driver || '', 'العميل': v.Customer || '', 'الغاية': v.Purpose, 'الصنف': v.Category || '',
+      'ملاحظات': v.Notes || '', 'الوصول': show(v.Arrival), 'الخروج': v.Exit ? show(v.Exit) : '' };
+    const after = { 'رقم السيارة': nv.plate, 'السائق': nv.driver, 'العميل': nv.customer, 'الغاية': nv.purpose, 'الصنف': nv.category,
+      'ملاحظات': nv.notes, 'الوصول': full(nv.arrival), 'الخروج': nv.exit ? full(nv.exit) : '' };
+    const changes = diff(before, after);
+    if (!changes) return { ok: true, changed: false };
+    const f = { Title: nv.plate, Driver: nv.driver, Customer: nv.customer, Purpose: nv.purpose, Category: nv.category, Notes: nv.notes, Arrival: iso(nv.arrival) };
+    if (nv.exit) f.Exit = iso(nv.exit);
+    if (nv.exit && v.Status === 'IN') {
+      const p = String(v.Loc).split('|');
+      if (p[0] === 'R' && p[3]) {
+        const s = await item('stops', p[3]);
+        if (s && s.Open === 'Y') await update('stops', s.id, { Depart: iso(nv.exit), Next: 'خروج (سجّله مدير الأمن)', Open: 'N', DepartBy: user.email });
+      }
+      f.Status = 'OUT'; f.Loc = 'X'; f.ExitBy = user.email;
+    }
+    await update('visits', v.id, f);
+    if (nv.plate !== String(v.Title)) {
+      const ss = await visitStops(v.id), ls = await items('lines', F('VisitId') + ' eq ' + v.id);
+      for (const s of ss) await update('stops', s.id, { Plate: nv.plate });
+      for (const l of ls) await update('lines', l.id, { Plate: nv.plate });
+    }
+    await log('تعديل زيارة', 'V-' + v.id + ' · ' + changes + (reason ? ' · السبب: ' + reason : ''), v.id);
+    return { ok: true, changed: true };
+  }
+
+  async function updateStop(_, stopId, d, reason) {
+    need(['manager']);
+    reason = txt(reason, 200); d = d || {};
+    const s = await item('stops', stopId);
+    if (!s) throw new Error('المحطة غير موجودة.');
+    const h = hangar(s.Hangar);
+    const ramp = Number(d.ramp);
+    if (!(ramp >= 1 && ramp <= h.ramps)) throw new Error('رقم الرمبة غير صحيح.');
+    const customer = txt(d.customer, 80);
+    if (!customer) throw new Error('العميل مطلوب.');
+    const parkT = parseLocal(d.park, 'وقت الاصطفاف');
+    if (!parkT) throw new Error('وقت الاصطفاف مطلوب.');
+    const depT = parseLocal(d.depart, 'وقت المغادرة');
+    const isOpen = s.Open === 'Y';
+    if (!isOpen && !depT) throw new Error('لا يمكن مسح وقت المغادرة.');
+    if (isOpen && depT) throw new Error('السيارة ما زالت على الرمبة؛ المغادرة تُسجَّل من تابلت الهنجر.');
+    if (depT && depT < parkT) throw new Error('وقت المغادرة قبل وقت الاصطفاف.');
+    if (ramp !== Number(s.Ramp) && isOpen) {
+      const busy = await items('stops', F('Hangar') + ' eq ' + h.id + ' and ' + F('Open') + " eq 'Y'");
+      if (busy.some(function (x) { return x.id !== s.id && Number(x.Ramp) === ramp; })) throw new Error('الرمبة ' + ramp + ' مشغولة الآن.');
+    }
+    const before = { 'الرمبة': s.Ramp, 'العميل': s.Customer || '', 'الاصطفاف': show(s.Park), 'المغادرة': s.Depart ? show(s.Depart) : '' };
+    const after = { 'الرمبة': ramp, 'العميل': customer, 'الاصطفاف': full(parkT), 'المغادرة': depT ? full(depT) : '' };
+    let changes = diff(before, after);
+    let newLines = null, oldLines = [];
+    if (Array.isArray(d.lines) && !isOpen) {
+      const o = await options();
+      newLines = cleanLines(d.lines, o.units, null);
+      oldLines = (await items('lines', F('StopId') + ' eq ' + s.id)).sort(function (a, b) { return a.id - b.id; });
+      const fmt = function (l) { return l.room + ':' + l.qty + ' ' + l.unit + ' ' + l.move; };
+      const oldT = oldLines.map(function (l) { return fmt({ room: l.Title, qty: l.Qty, unit: l.Unit, move: l.Move }); }).join('، ');
+      const newT = newLines.map(fmt).join('، ');
+      if (oldT !== newT) changes += (changes ? ' · ' : '') + 'الكميات: «' + oldT + '» ← «' + newT + '»';
+      else newLines = null;
+    }
+    if (!changes) return { ok: true, changed: false };
+    const f = { Ramp: ramp, Customer: customer, Park: iso(parkT), Title: h.name + ' · رمبة ' + ramp };
+    if (depT) f.Depart = iso(depT);
+    await update('stops', s.id, f);
+    if (isOpen && ramp !== Number(s.Ramp)) await update('visits', s.VisitId, { Loc: ['R', h.id, ramp, s.id].join('|') });
+    if (newLines) {
+      for (const l of oldLines) await remove('lines', l.id);
+      const t = iso(depT || s.Depart);
+      await createMany('lines', newLines.map(function (x) {
+        return { Title: x.room, StopId: s.id, VisitId: s.VisitId, Plate: s.Plate, Hangar: h.id, Customer: customer, Qty: x.qty, Unit: x.unit, Move: x.move, Time: t };
+      }));
+    } else if (customer !== String(s.Customer || '') && !isOpen) {
+      const ls = await items('lines', F('StopId') + ' eq ' + s.id);
+      for (const l of ls) await update('lines', l.id, { Customer: customer });
+    }
+    await log('تعديل محطة', 'S-' + s.id + ' · ' + s.Plate + ' · ' + changes + (reason ? ' · السبب: ' + reason : ''), s.VisitId);
+    return { ok: true, changed: true };
+  }
+
+  async function addStop(_, visitId, d, reason) {
+    need(['manager']);
+    reason = txt(reason, 200); d = d || {};
+    const v = await item('visits', visitId);
+    if (!v) throw new Error('الزيارة غير موجودة.');
+    const h = hangar(d.hangar);
+    if (!h.full) throw new Error('اختر مونة 1 أو 3 أو 4.');
+    const ramp = Number(d.ramp);
+    if (!(ramp >= 1 && ramp <= h.ramps)) throw new Error('رقم الرمبة غير صحيح.');
+    const customer = txt(d.customer, 80) || String(v.Customer);
+    const parkT = parseLocal(d.park, 'وقت الاصطفاف'), depT = parseLocal(d.depart, 'وقت المغادرة');
+    if (!parkT || !depT) throw new Error('وقت الاصطفاف ووقت المغادرة مطلوبان.');
+    if (depT < parkT) throw new Error('وقت المغادرة قبل وقت الاصطفاف.');
+    if (parkT.getTime() < ms(v.Arrival)) throw new Error('وقت الاصطفاف قبل وقت وصول السيارة.');
+    if (v.Exit && depT.getTime() > ms(v.Exit)) throw new Error('وقت المغادرة بعد وقت خروج السيارة.');
+    const o = await options();
+    const lines = cleanLines(d.lines, o.units, null);
+    const nextName = d.next && d.next !== 'exit' ? hName(d.next) : 'خروج';
+    const s = await create('stops', { Title: h.name + ' · رمبة ' + ramp, VisitId: v.id, Plate: v.Title, Hangar: h.id, Ramp: ramp, Customer: customer,
+      Park: iso(parkT), Depart: iso(depT), Next: nextName + ' (أضافها مدير الأمن)', Open: 'N', ParkBy: user.email, DepartBy: user.email });
+    await createMany('lines', lines.map(function (x) {
+      return { Title: x.room, StopId: s.id, VisitId: v.id, Plate: v.Title, Hangar: h.id, Customer: customer, Qty: x.qty, Unit: x.unit, Move: x.move, Time: iso(depT) };
+    }));
+    if (v.Status === 'IN' && String(v.Loc) === 'W|' + h.id) {
+      await update('visits', v.id, { Loc: d.next && d.next !== 'exit' ? 'W|' + hangar(d.next).id : 'D|' + h.id });
+    }
+    await log('إضافة محطة', 'S-' + s.id + ' · ' + v.Title + ' · ' + h.name + ' رمبة ' + ramp + ' · ' + full(parkT) + ' – ' + full(depT) + ' · ' +
+      lines.map(function (l) { return l.room + ':' + l.qty + ' ' + l.unit + ' ' + l.move; }).join('، ') + (reason ? ' · السبب: ' + reason : ''), v.id);
+    return { ok: true, stopId: s.id };
+  }
+
+  // ---------- مدير الأمن: التقارير ----------
+  const REPORTS = [
+    { id: 'log', name: 'سجل الحركة' }, { id: 'daily', name: 'ملخص يومي حسب الهنجر' }, { id: 'times', name: 'أوقات الانتظار والعمل' },
+    { id: 'ramps', name: 'إشغال الرمبات' }, { id: 'customers', name: 'الحركة حسب العميل' }, { id: 'rooms', name: 'الكميات حسب الغرفة' },
+    { id: 'transfers', name: 'النقل الداخلي' }, { id: 'peak', name: 'أوقات الذروة' }, { id: 'audit', name: 'التدقيق: حالات تحتاج مراجعة' },
+    { id: 'edits', name: 'سجل تعديلات مدير الأمن' }
+  ];
+  async function getReportList() { need(['manager']); return REPORTS; }
+
+  function qtyText(o) { const k = Object.keys(o).filter(function (u) { return o[u]; }); return k.length ? k.map(function (u) { return o[u] + ' ' + u; }).join('، ') : '—'; }
+
+  async function getReport(_, type, from, to, hid, cq) {
+    need(['manager']);
+    const rep = REPORTS.filter(function (r) { return r.id === type; })[0];
+    if (!rep) throw new Error('تقرير غير معروف.');
+    if (!from || !to) throw new Error('اختر الفترة.');
+    if (from > to) throw new Error('تاريخ البداية بعد تاريخ النهاية.');
+    const hf = Number(hid) || 0;
+    cq = txt(cq, 60);
+    const T = await thresholds();
+    const a = iso(dayStart(from)), b = iso(dayStart(to) + 86400000);
+    const rng = function (n) { return F(n) + ' ge ' + q(a) + ' and ' + F(n) + ' lt ' + q(b); };
+    const res = await Promise.all([items('visits', rng('Arrival')), items('stops', rng('Park')), items('lines', rng('Time')),
+      type === 'edits' ? items('log', rng('Time')) : Promise.resolve([])]);
+    const visits = res[0], stops = res[1], lines = res[2];
+    const vById = {}; visits.forEach(function (v) { vById[v.id] = v; });
+    const sByV = groupBy(stops, 'VisitId'), lByS = groupBy(lines, 'StopId');
+    Object.keys(sByV).forEach(function (k) { sByV[k].sort(byPark); });
+    const custOk = function (c) { return !cq || String(c || '').indexOf(cq) >= 0; };
+    const vlist = visits.filter(function (v) {
+      return custOk(v.Customer) && (!hf || Number(v.FirstHangar) === hf || (sByV[v.id] || []).some(function (s) { return Number(s.Hangar) === hf; }));
+    });
+    const slist = stops.filter(function (s) { return (!hf || Number(s.Hangar) === hf) && custOk(s.Customer); });
+    const add = function (o, k, n) { o[k] = (o[k] || 0) + n; };
+    const avg = function (x) { return x.length ? Math.round(x.reduce(function (p, c) { return p + c; }, 0) / x.length) : null; };
+    const out = { title: rep.name, columns: [], rows: [], totals: null, note: '' };
+    const qOf = function (vid) { const o = {}; (sByV[vid] || []).forEach(function (s) { (lByS[s.id] || []).forEach(function (l) { add(o, l.Move + ' ' + l.Unit, Number(l.Qty)); }); }); return o; };
+
+    switch (type) {
+      case 'log':
+        out.columns = ['السيارة', 'السائق', 'العميل', 'الغاية', 'الصنف', 'المسار', 'الكميات', 'الوصول', 'الخروج', 'المدة'];
+        vlist.sort(function (x, y) { return ms(x.Arrival) - ms(y.Arrival); }).forEach(function (v) {
+          const vs = sByV[v.id] || [];
+          out.rows.push([v.Title, v.Driver, v.Customer, v.Purpose, v.Category,
+            vs.length ? vs.map(function (s) { return hName(s.Hangar) + ' ر' + s.Ramp; }).join(' ← ') : hName(v.FirstHangar),
+            qtyText(qOf(v.id)), dm(v.Arrival), v.Exit ? dm(v.Exit) : 'داخل الموقع', v.Exit ? fmtMins(minsBetween(ms(v.Arrival), ms(v.Exit))) : '—']);
+        });
+        out.totals = ['المجموع: ' + out.rows.length + ' زيارة'];
+        break;
+      case 'daily': {
+        out.columns = ['اليوم', 'الهنجر', 'مركبات', 'تحميل', 'تنزيل', 'نقل داخلي', 'الكميات'];
+        const g = {};
+        const slot = function (k) { return g[k] = g[k] || { n: 0, load: 0, unload: 0, tr: 0, q: {} }; };
+        vlist.forEach(function (v) {
+          const o = slot(dayKey(v.Arrival) + '|' + v.FirstHangar);
+          o.n++;
+          if (v.Purpose === 'تحميل') o.load++; else if (v.Purpose === 'تنزيل') o.unload++;
+          else if (v.Purpose === BOTH) { o.load++; o.unload++; } else if (v.Purpose === TRANSFER) o.tr++;
+        });
+        slist.forEach(function (s) { const o = slot(dayKey(s.Park) + '|' + s.Hangar); (lByS[s.id] || []).forEach(function (l) { add(o.q, l.Move + ' ' + l.Unit, Number(l.Qty)); }); });
+        let tn = 0;
+        Object.keys(g).sort().forEach(function (k) {
+          const p = k.split('|'), o = g[k];
+          if (hf && Number(p[1]) !== hf) return;
+          tn += o.n;
+          out.rows.push([p[0].split('-').reverse().join('/'), hName(p[1]), o.n, o.load, o.unload, o.tr, qtyText(o.q)]);
+        });
+        out.totals = ['المجموع', '', tn, '', '', '', ''];
+        out.note = 'المركبات محسوبة على الهنجر الأول عند الدخول، والكميات على الهنجر الذي سُجّلت فيه.';
+        break;
+      }
+      case 'times':
+        out.columns = ['الهنجر', 'عدد المحطات', 'متوسط الانتظار', 'متوسط العمل على الرمبة', 'أطول مدة على الرمبة', 'تجاوزت حد الرمبة', 'متوسط المدة الكلية'];
+        HANGARS.forEach(function (h) {
+          if (hf && h.id !== hf) return;
+          const ss = slist.filter(function (s) { return Number(s.Hangar) === h.id; });
+          const w = [], r = [], t = [];
+          ss.forEach(function (s) {
+            const vs = sByV[s.VisitId] || [], v = vById[s.VisitId];
+            if (vs[0] === s && v) w.push(minsBetween(ms(v.Arrival), ms(s.Park)));
+            if (s.Depart) r.push(minsBetween(ms(s.Park), ms(s.Depart)));
+          });
+          vlist.forEach(function (v) { if (Number(v.FirstHangar) === h.id && v.Exit) t.push(minsBetween(ms(v.Arrival), ms(v.Exit))); });
+          if (!ss.length && !t.length) return;
+          out.rows.push([h.name, ss.length, fmtMins(avg(w)), fmtMins(avg(r)), fmtMins(r.length ? Math.max.apply(null, r) : null),
+            r.filter(function (m) { return m > T.ramp; }).length, fmtMins(avg(t))]);
+        });
+        out.note = 'الانتظار: من الوصول للبوابة حتى أول اصطفاف. حد الرمبة الحالي: ' + fmtMins(T.ramp) + '.';
+        break;
+      case 'ramps':
+        out.columns = ['الهنجر', 'الرمبة', 'عدد المركبات', 'مجموع ساعات الإشغال', 'متوسط المدة'];
+        HANGARS.filter(function (h) { return h.full && (!hf || h.id === hf); }).forEach(function (h) {
+          for (let r = 1; r <= h.ramps; r++) {
+            const ds = slist.filter(function (s) { return Number(s.Hangar) === h.id && Number(s.Ramp) === r && s.Depart; })
+              .map(function (s) { return minsBetween(ms(s.Park), ms(s.Depart)); });
+            out.rows.push([h.name, r, ds.length, fmtMins(ds.reduce(function (p, c) { return p + c; }, 0)), fmtMins(avg(ds))]);
+          }
+        });
+        break;
+      case 'customers': {
+        out.columns = ['العميل', 'مركبات', 'تحميل', 'تنزيل', 'الكميات'];
+        const g = {};
+        const slot = function (c) { return g[c] = g[c] || { n: 0, load: 0, unload: 0, q: {} }; };
+        vlist.forEach(function (v) { slot(v.Customer).n++; });
+        slist.forEach(function (s) {
+          const o = slot(s.Customer);
+          (lByS[s.id] || []).forEach(function (l) { add(o.q, l.Move + ' ' + l.Unit, Number(l.Qty)); if (l.Move === 'تحميل') o.load += Number(l.Qty); else o.unload += Number(l.Qty); });
+        });
+        Object.keys(g).sort(function (x, y) { return g[y].n - g[x].n; }).forEach(function (c) { out.rows.push([c, g[c].n, g[c].load || '—', g[c].unload || '—', qtyText(g[c].q)]); });
+        out.note = 'أعمدة التحميل والتنزيل مجموع الأعداد بكل الأنواع؛ التفصيل حسب النوع في عمود الكميات.';
+        break;
+      }
+      case 'rooms': {
+        out.columns = ['الهنجر', 'الغرفة', 'تنزيل (دخل)', 'تحميل (خرج)', 'عدد المركبات'];
+        const g = {};
+        slist.forEach(function (s) {
+          (lByS[s.id] || []).forEach(function (l) {
+            const k = s.Hangar + '|' + l.Title, o = g[k] = g[k] || { inQ: {}, outQ: {}, v: {} };
+            add(l.Move === 'تنزيل' ? o.inQ : o.outQ, l.Unit, Number(l.Qty));
+            o.v[s.VisitId] = 1;
+          });
+        });
+        Object.keys(g).sort().forEach(function (k) { const p = k.split('|'); out.rows.push([hName(p[0]), p.slice(1).join('|'), qtyText(g[k].inQ), qtyText(g[k].outQ), Object.keys(g[k].v).length]); });
+        break;
+      }
+      case 'transfers':
+        out.columns = ['السيارة', 'العميل', 'المسار', 'الكميات', 'وقت التنقل', 'الوصول', 'الخروج'];
+        vlist.filter(function (v) { return v.Purpose === TRANSFER; }).forEach(function (v) {
+          const vs = sByV[v.id] || [], tr = [];
+          for (let i = 1; i < vs.length; i++) if (vs[i - 1].Depart) tr.push(minsBetween(ms(vs[i - 1].Depart), ms(vs[i].Park)));
+          out.rows.push([v.Title, v.Customer, vs.map(function (s) { return hName(s.Hangar); }).join(' ← ') || '—', qtyText(qOf(v.id)),
+            tr.length ? tr.map(fmtMins).join(' + ') : '—', dm(v.Arrival), v.Exit ? dm(v.Exit) : 'داخل الموقع']);
+        });
+        out.totals = ['المجموع: ' + out.rows.length + ' عملية نقل'];
+        break;
+      case 'peak': {
+        out.columns = ['الساعة', 'عدد المركبات الواصلة', 'المتوسط اليومي'];
+        const days = {}, hrs = []; for (let i = 0; i < 24; i++) hrs.push(0);
+        vlist.forEach(function (v) { hrs[new Date(v.Arrival).getHours()]++; days[dayKey(v.Arrival)] = 1; });
+        const nd = Math.max(1, Object.keys(days).length);
+        hrs.forEach(function (n, h) { if (n) out.rows.push([m12(h * 60) + ' – ' + m12(h * 60 + 59), n, (n / nd).toFixed(1)]); });
+        out.chart = hrs;
+        out.note = 'عدد الأيام في الفترة التي فيها حركة: ' + Object.keys(days).length + '.';
+        break;
+      }
+      case 'audit':
+        out.columns = ['السيارة', 'العميل', 'الوصول', 'الملاحظة'];
+        vlist.forEach(function (v) {
+          const vs = sByV[v.id] || [], is = [];
+          if (hangar(v.FirstHangar).full && !vs.length && v.Exit) is.push('خرجت بدون أي محطة مسجّلة');
+          if (!v.Exit && ms(v.Arrival) < todayStart()) is.push('لم يُسجَّل خروجها');
+          vs.forEach(function (s) {
+            if (String(s.Next).indexOf('من البوابة') >= 0) is.push('خرجت وهي مسجّلة على رمبة ' + s.Ramp + ' · ' + hName(s.Hangar));
+            if (String(s.Next).indexOf('مدير الأمن') >= 0) is.push('محطة أضافها مدير الأمن · ' + hName(s.Hangar));
+            if (s.Depart && minsBetween(ms(s.Park), ms(s.Depart)) > T.ramp) is.push('على الرمبة ' + fmtMins(minsBetween(ms(s.Park), ms(s.Depart))) + ' · ' + hName(s.Hangar));
+            if (s.Depart && !(lByS[s.id] || []).length) is.push('محطة بدون كميات · ' + hName(s.Hangar));
+          });
+          if (vs[0]) { const w = minsBetween(ms(v.Arrival), ms(vs[0].Park)); if (w > T.wait) is.push('انتظار ' + fmtMins(w) + ' قبل الرمبة'); }
+          is.forEach(function (x) { out.rows.push([v.Title, v.Customer, dm(v.Arrival), x]); });
+        });
+        out.totals = ['المجموع: ' + out.rows.length + ' حالة'];
+        break;
+      case 'edits':
+        out.columns = ['الوقت', 'المستخدم', 'العملية', 'التفاصيل'];
+        res[3].filter(function (r) { return r.Device === ROLES.manager && (!cq || String(r.Details).indexOf(cq) >= 0); })
+          .sort(function (x, y) { return ms(y.Time) - ms(x.Time); })
+          .forEach(function (r) { out.rows.push([dm(r.Time), r.By, r.Title, r.Details]); });
+        break;
+    }
+    out.rows = out.rows.map(function (row) { return row.map(function (c) { return c == null ? '' : String(c); }); });
+    if (out.totals) out.totals = out.totals.map(String);
+    out.range = from.split('-').reverse().join('/') + ' – ' + to.split('-').reverse().join('/');
+    out.filters = (hf ? hName(hf) : 'كل الهناجر') + (cq ? ' · العميل: ' + cq : '');
+    out.printed = dm(Date.now());
+    return out;
+  }
+
+  // ===================== الإعداد لأول مرة =====================
+
+  function colDef(c) {
+    const d = { name: c[0], displayName: c[3] };
+    if (c[1] === 'number') d.number = {};
+    else if (c[1] === 'dateTime') d.dateTime = { format: 'dateTime' };
+    else if (c[1] === 'note') d.text = { allowMultipleLines: true };
+    else d.text = {};
+    if (c[2]) d.indexed = true;
+    return d;
+  }
+
+  async function setupLists(progress) {
+    const say = progress || function () {};
+    const sid = await site(SETUP_SCOPES);
+    say('تم الوصول لموقع SharePoint.');
+    for (const k of Object.keys(LISTS)) {
+      const L = LISTS[k];
+      const r = await graph('GET', '/sites/' + sid + "/lists?$filter=displayName eq " + q(L.name) + '&$select=id', null, SETUP_SCOPES);
+      if (r.value && r.value.length) { listIds[k] = r.value[0].id; say('القائمة ' + L.name + ' موجودة.'); continue; }
+      const created = await graph('POST', '/sites/' + sid + '/lists', { displayName: L.name, columns: L.cols.map(colDef), list: { template: 'genericList' } }, SETUP_SCOPES);
+      listIds[k] = created.id;
+      say('تم إنشاء القائمة ' + L.name + '.');
+    }
+    const existing = {};
+    (await items('settings')).forEach(function (r) { existing[String(r.Title).trim()] = 1; });
+    for (const kv of SETTINGS_DEFAULTS) if (!existing[kv[0]]) await create('settings', { Title: kv[0], Value: kv[1] });
+    say('تم تجهيز الإعدادات.');
+    const opts = await items('options');
+    if (!opts.length) {
+      await createMany('options', DEFAULT_UNITS.map(function (u) { return { Title: u, Kind: 'نوع الكمية' }; })
+        .concat([{ Title: 'أدوية', Kind: 'صنف' }, { Title: 'مجمدات', Kind: 'صنف' }]));
+      say('تمت إضافة أنواع الكميات والأصناف الأولية.');
+    }
+    const users = await items('users');
+    const me = String(account.username || '').toLowerCase();
+    if (!users.some(function (u) { return String(u.Title).toLowerCase() === me; })) {
+      await create('users', { Title: me, Role: 'manager', FullName: account.name || '' });
+      say('تمت إضافتك (' + me + ') كمدير أمن.');
+    }
+    say('اكتمل الإعداد.');
+    return true;
+  }
+
+  window.GateData = {
+    init: init, signOut: signOut, user: function () { return user; }, roles: ROLES,
+    getConfig: getConfig, registerArrival: registerArrival, getGateState: getGateState, registerExit: registerExit,
+    getHangarState: getHangarState, park: park, cancelPark: cancelPark, getDepartInfo: getDepartInfo, depart: depart,
+    getManagerState: getManagerState, searchVisits: searchVisits, getVisit: getVisit, updateVisit: updateVisit, updateStop: updateStop,
+    addStop: addStop, getReportList: getReportList, getReport: getReport, setupLists: setupLists
+  };
+})();
