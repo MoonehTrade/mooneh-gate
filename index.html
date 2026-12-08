@@ -258,9 +258,9 @@
 <div id="modal" class="modal hidden"></div>
 <div id="toast" class="hidden"></div>
 
-<script src="config.js?v=3"></script>
+<script src="config.js?v=5"></script>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.39.0/lib/msal-browser.min.js"></script>
-<script src="gate-data.js?v=3"></script>
+<script src="gate-data.js?v=5"></script>
 <script>
 const P = new URLSearchParams(location.search);
 const BOOT = {
@@ -820,7 +820,10 @@ function renderManagerShell() {
     const v = this.value, today = localDay(Date.now());
     st.mDay = v && v < today ? v : ''; if (!st.mDay) this.value = '';
     $('#m_archmsg').textContent = 'جارٍ التحميل…'; st.data = null;
-    refresh().then(function () { if (!st.mDay) $('#m_archmsg').textContent = ''; });
+    refresh().then(function () {
+      if (!st.mDay) $('#m_archmsg').textContent = '';
+      else if (!st.data || st.data.archive !== st.mDay) $('#m_archmsg').textContent = 'ما قدرت أجيب الأرشيف. تأكد إنك رفعت gate-data.js الجديد واعمل Ctrl+F5.';
+    });
   };
   $('#m_today').onclick = function () { $('#m_day').value = ''; $('#m_day').onchange(); };
   const today = new Date(); const iso = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2);
