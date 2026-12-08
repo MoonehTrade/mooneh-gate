@@ -525,19 +525,46 @@
   }
 
   // ---------- مدير الأمن: المتابعة ----------
-  async function getManagerState() {
+  // الحالة كما كانت بنهاية يوم سابق (الأرشيف)
+  function locAt(v, vs) {
+    const last = vs[vs.length - 1];
+    if (last && last.Open === 'Y') return 'R|' + last.Hangar + '|' + last.Ramp + '|' + last.id;
+    if (last) {
+      const nx = String(last.Next || ''), m = nx.match(/مونة\s*(\d)/);
+      return /^خروج/.test(nx) || !m ? 'D|' + last.Hangar : 'W|' + m[1];
+    }
+    const fh = hangar(v.FirstHangar);
+    return (fh.full ? 'W|' : 'G|') + fh.id;
+  }
+
+  async function getManagerState(_, day) {
     need(['manager', 'viewer']);
     const T = await thresholds();
-    const now = Date.now(), t0 = todayStart();
-    const open = await openVisits();
+    const archive = /^\d{4}-\d{2}-\d{2}$/.test(day || '') && dayStart(day) < todayStart();
+    const t0 = archive ? dayStart(day) : todayStart();
+    const now = archive ? t0 + 86400000 - 1000 : Date.now();
+    const lt = function (col) { return archive ? ' and ' + F(col) + ' lt ' + q(iso(t0 + 86400000)) : ''; };
+    let open;
+    if (archive) {
+      const lo = t0 - 7 * 86400000;
+      const r0 = await Promise.all([items('visits', F('Arrival') + ' ge ' + q(iso(lo)) + lt('Arrival')), openVisits()]);
+      open = r0[0].concat(r0[1].filter(function (v) { return ms(v.Arrival) < lo; }))
+        .filter(function (v) { return !v.Exit || ms(v.Exit) > now; });
+    } else open = await openVisits();
     const minArr = open.reduce(function (m, v) { return Math.min(m, ms(v.Arrival)); }, t0);
     const res = await Promise.all([
-      items('visits', F('Arrival') + ' ge ' + q(iso(t0))), items('visits', F('Exit') + ' ge ' + q(iso(t0))),
-      stopsSince(Math.min(minArr, t0 - 86400000)), items('log', F('Time') + ' ge ' + q(iso(t0)))
+      items('visits', F('Arrival') + ' ge ' + q(iso(t0)) + lt('Arrival')), items('visits', F('Exit') + ' ge ' + q(iso(t0)) + lt('Exit')),
+      stopsSince(Math.min(minArr, t0 - 86400000)), items('log', F('Time') + ' ge ' + q(iso(t0)) + lt('Time'))
     ]);
-    const arrivedToday = res[0], exitedToday = res[1], stops = res[2], logs = res[3];
+    const arrivedToday = res[0], exitedToday = res[1], logs = res[3];
+    let stops = res[2];
+    if (archive) {
+      stops = stops.filter(function (s) { return ms(s.Park) <= now; });
+      stops.forEach(function (s) { if (!s.Depart || ms(s.Depart) > now) { s.Open = 'Y'; s.Depart = null; } else s.Open = 'N'; });
+    }
     const sBy = groupBy(stops, 'VisitId');
     Object.keys(sBy).forEach(function (k) { sBy[k].sort(byPark); });
+    if (archive) open.forEach(function (v) { v.Loc = locAt(v, sBy[v.id] || []); });
     const vById = {}; open.concat(arrivedToday, exitedToday).forEach(function (v) { vById[v.id] = v; });
     const kpi = { inside: open.length, waiting: 0, onRamp: 0, done: 0, arrived: arrivedToday.length, exited: exitedToday.length };
     const alerts = [], lateVisit = {};
@@ -603,7 +630,7 @@
     }).sort(function (a, b) { return b.exit - a.exit; });
 
     const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
-    const inHours = nowMin >= T.start && nowMin <= T.end;
+    const inHours = !archive && nowMin >= T.start && nowMin <= T.end;
     const startToday = t0 + T.start * 60000;
     const lastAct = {};
     logs.forEach(function (r) { lastAct[r.Device] = Math.max(lastAct[r.Device] || 0, ms(r.Time)); });
@@ -628,7 +655,7 @@
       });
     });
     const avg = function (a) { return a.length ? Math.round(a.reduce(function (x, y) { return x + y; }, 0) / a.length) : null; };
-    return { now: now, kpi: kpi, alerts: alerts, board: board, inside: inside, exited: exited, devices: devices, T: T,
+    return { now: archive ? Date.now() : now, archive: archive ? day : '', at: now, kpi: kpi, alerts: alerts, board: board, inside: inside, exited: exited, devices: devices, T: T,
       stats: { avgWait: avg(waits), avgRamp: avg(rampsM), avgTotal: avg(totals), transfers: transfers, hours: hours } };
   }
 
