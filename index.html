@@ -262,8 +262,10 @@
 const P = new URLSearchParams(location.search);
 const BOOT = {
   screen: ['gate', 'hangar', 'manager', 'setup'].indexOf(P.get('s')) >= 0 ? P.get('s') : '',
-  hangar: [1, 3, 4].indexOf(Number(P.get('h'))) >= 0 ? Number(P.get('h')) : 0
+  hangar: [1, 3, 4].indexOf(Number(P.get('h'))) >= 0 ? Number(P.get('h')) : 0,
+  view: P.get('v') === '1'
 };
+function isViewer() { return st.user && (st.user.role === 'viewer' || (st.user.role === 'admin' && BOOT.view)); }
 const ROLE = BOOT.screen === 'gate' ? 'gate' : BOOT.screen === 'manager' ? 'manager' : 'inner';
 const st = { cfg: null, pin: null, user: null, data: null, skew: 0, tab: 'in', form: {}, busy: false, modalOpen: false, search: '' };
 const $ = function (sel, root) { return (root || document).querySelector(sel); };
@@ -359,6 +361,7 @@ function renderHome() {
     '<header class="top"><div class="brand"><h1>مونة · حركة المركبات</h1><small>اختر الشاشة</small></div></header>' +
     '<div class="home">' +
     '<a class="btn dark" href="' + esc(url('?s=manager')) + '">مدير الأمن · المتابعة والتقارير</a>' +
+      '<a class="btn dark" href="' + esc(url('?s=manager&v=1')) + '">الإدارة · عرض فقط</a>' +
     '<a class="btn" href="' + esc(url('?s=gate')) + '">البوابة الرئيسية (وصول وخروج)</a>' +
     '<a class="btn" href="' + esc(url('?s=hangar&h=1')) + '">الأمن الداخلي · مونة 1</a>' +
     '<a class="btn" href="' + esc(url('?s=hangar&h=3')) + '">الأمن الداخلي · مونة 3</a>' +
@@ -750,14 +753,14 @@ function drawOptions() {
 }
 
 function renderManagerShell() {
-  document.body.classList.toggle('viewer', st.user.role === 'viewer');
+  document.body.classList.toggle('viewer', isViewer());
   st.mFilter = 'all'; st.mSearch = '';
   $('#app').innerHTML =
-    '<header class="top"><div class="brand"><h1>' + (st.user.role === 'viewer' ? 'الإدارة' : 'مدير الأمن') + ' · لوحة المتابعة</h1><small>مونة · حركة المركبات · تتحدث تلقائياً</small></div>' +
+    '<header class="top"><div class="brand"><h1>' + (isViewer() ? 'الإدارة' : 'مدير الأمن') + ' · لوحة المتابعة</h1><small>مونة · حركة المركبات · تتحدث تلقائياً</small></div>' +
     '<span class="clock" id="clock"></span><button class="btn small" id="m_print">🖨 طباعة</button></header>' +
     '<main class="wide-main">' +
     '<div class="print-only rep-head" id="m_phead"></div>' +
-    '<div class="tabs"><button class="tab on" data-mt="live">المتابعة</button><button class="tab" data-mt="search">' + (st.user.role === 'viewer' ? 'البحث في السجل' : 'البحث في السجل والتعديل') + '</button><button class="tab" data-mt="reports">التقارير</button><button class="tab" data-mt="lists">القوائم</button></div>' +
+    '<div class="tabs"><button class="tab on" data-mt="live">المتابعة</button><button class="tab" data-mt="search">' + (isViewer() ? 'البحث في السجل' : 'البحث في السجل والتعديل') + '</button><button class="tab" data-mt="reports">التقارير</button><button class="tab" data-mt="lists">القوائم</button></div>' +
     '<section id="paneLive">' +
       '<div class="kpis" id="m_kpis"></div>' +
       '<div class="mrow"><div class="mpanel"><h2 style="color:var(--accent-ink)">التنبيهات <span class="count" id="m_acount">0</span></h2><div id="m_alerts"></div></div>' +
