@@ -23,7 +23,7 @@
   const TRANSFER = 'نقل داخلي', BOTH = 'تنزيل + تحميل';
   const MOVES = ['تحميل', 'تنزيل'];
   const DEFAULT_UNITS = ['طبالي', 'كراتين', 'حبات'];
-  const ROLES = { gate: 'البوابة', hangar1: 'مونة 1', hangar3: 'مونة 3', hangar4: 'مونة 4', manager: 'مدير الأمن', admin: 'مسؤول النظام' };
+  const ROLES = { gate: 'البوابة', hangar1: 'مونة 1', hangar3: 'مونة 3', hangar4: 'مونة 4', manager: 'مدير الأمن', viewer: 'الإدارة', admin: 'مسؤول النظام' };
 
   // تعريف القوائم: [الاسم الداخلي، النوع، مفهرس، الاسم الظاهر]
   const LISTS = {
@@ -526,7 +526,7 @@
 
   // ---------- مدير الأمن: المتابعة ----------
   async function getManagerState() {
-    need(['manager']);
+    need(['manager', 'viewer']);
     const T = await thresholds();
     const now = Date.now(), t0 = todayStart();
     const open = await openVisits();
@@ -634,7 +634,7 @@
 
   // ---------- مدير الأمن: البحث وبطاقة الزيارة ----------
   async function searchVisits(_, qtext, from, to) {
-    need(['manager']);
+    need(['manager', 'viewer']);
     const qq = /\d/.test(qtext || '') ? plate(qtext) : txt(qtext, 60);
     const fromT = from ? dayStart(from) : Date.now() - 90 * 86400000;
     const toT = to ? dayStart(to) + 86400000 : Date.now() + 60000;
@@ -648,7 +648,7 @@
   }
 
   async function getVisit(_, id) {
-    need(['manager']);
+    need(['manager', 'viewer']);
     const v = await item('visits', id);
     if (!v) throw new Error('الزيارة غير موجودة.');
     const res = await Promise.all([visitStops(id), items('lines', F('VisitId') + ' eq ' + Number(id)), items('log', F('VisitId') + ' eq ' + Number(id)), options()]);
@@ -810,12 +810,12 @@
     { id: 'transfers', name: 'النقل الداخلي' }, { id: 'peak', name: 'أوقات الذروة' }, { id: 'audit', name: 'التدقيق: حالات تحتاج مراجعة' },
     { id: 'edits', name: 'سجل تعديلات مدير الأمن' }
   ];
-  async function getReportList() { need(['manager']); return REPORTS; }
+  async function getReportList() { need(['manager', 'viewer']); return REPORTS; }
 
   function qtyText(o) { const k = Object.keys(o).filter(function (u) { return o[u]; }); return k.length ? k.map(function (u) { return o[u] + ' ' + u; }).join('، ') : '—'; }
 
   async function getReport(_, type, from, to, hid, cq) {
-    need(['manager']);
+    need(['manager', 'viewer']);
     const rep = REPORTS.filter(function (r) { return r.id === type; })[0];
     if (!rep) throw new Error('تقرير غير معروف.');
     if (!from || !to) throw new Error('اختر الفترة.');
