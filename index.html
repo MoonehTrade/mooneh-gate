@@ -278,7 +278,7 @@
   table.rt th, table.rt td { white-space: nowrap; }
   table.rt td.n { text-align: center; font-weight: 700; }
   .rep-head h2 { text-align: center; }
-  @media print { html, body { background: #fff !important; } }
+  @media print { html, body { background: #fff !important; } body:not(.arch) .archbar, .archbar input, .archbar button { display: none !important; } .archbar { border: 0; padding: 0; } }
   /* ===== تصميم: أزرار الشريط ===== */
   header.top { background: linear-gradient(90deg, #061a2c, #0b2846 60%, #0d3560); border-bottom: 2px solid #00c7ed; box-shadow: 0 4px 18px rgba(0,0,0,.18); }
   .hact { margin-inline-start: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
