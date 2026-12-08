@@ -660,18 +660,52 @@
   }
 
   // ---------- مدير الأمن: البحث وبطاقة الزيارة ----------
+  // ---------- جدول الحركة المفصّل (سطر لكل حركة) ----------
+  const MOVE_COLS = ['السيارة', 'السائق', 'العميل', 'الغاية', 'الصنف', 'الهنجر', 'رقم الرمبة', 'الحركة', 'الوحدة', 'العدد',
+    'تاريخ الوصول', 'وقت الوصول', 'تاريخ الخروج', 'وقت الخروج', 'المدة'];
+  function dDate(v) { if (!v) return ''; const d = new Date(v); return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear(); }
+  function tAm(v) { if (!v) return ''; const d = new Date(v), h = d.getHours(); return (h % 12 || 12) + ':' + pad(d.getMinutes()) + ' ' + (h < 12 ? 'AM' : 'PM'); }
+  function movementRows(vlist, sByV, lByS, hf) {
+    const rows = [], ids = [];
+    vlist.slice().sort(function (x, y) { return ms(x.Arrival) - ms(y.Arrival); }).forEach(function (v) {
+      const base = function (cust) { return [String(v.Title), String(v.Driver || ''), String(cust || v.Customer || ''), String(v.Purpose || ''), String(v.Category || '')]; };
+      const tail = [dDate(v.Arrival), tAm(v.Arrival), v.Exit ? dDate(v.Exit) : 'داخل الموقع', v.Exit ? tAm(v.Exit) : '',
+        v.Exit ? fmtMins(minsBetween(ms(v.Arrival), ms(v.Exit))) : '—'];
+      const vs = (sByV[v.id] || []).filter(function (x) { return !hf || Number(x.Hangar) === hf; });
+      if (!vs.length) { rows.push(base().concat([hName(v.FirstHangar), '', '', '', ''], tail)); ids.push(String(v.id)); return; }
+      vs.forEach(function (st0) {
+        const ls = (lByS[st0.id] || []).slice().sort(function (a, b) { return a.id - b.id; });
+        if (!ls.length) { rows.push(base(st0.Customer).concat([hName(st0.Hangar), Number(st0.Ramp) || '', st0.Open === 'Y' ? 'على الرمبة' : '', '', ''], tail)); ids.push(String(v.id)); return; }
+        ls.forEach(function (l) { rows.push(base(st0.Customer).concat([hName(st0.Hangar), Number(st0.Ramp) || '', String(l.Move), String(l.Unit), Number(l.Qty)], tail)); ids.push(String(v.id)); });
+      });
+    });
+    return { rows: rows, ids: ids };
+  }
+  function reportMeta(from, to, hf, cq, extra) {
+    const now = Date.now();
+    return [['الفترة من:', from ? from.split('-').reverse().join('/') : ''], ['الفترة الى:', to ? to.split('-').reverse().join('/') : ''],
+      ['الهنجر:', hf ? hName(hf) : 'كل الهناجر']].concat(cq ? [['العميل:', cq]] : [], extra || [],
+      [['تاريخ الطباعة:', dDate(now)], ['وقت الطباعة:', tAm(now)]]);
+  }
+
   async function searchVisits(_, qtext, from, to) {
     need(['manager', 'viewer']);
     const qq = /\d/.test(qtext || '') ? plate(qtext) : txt(qtext, 60);
     const fromT = from ? dayStart(from) : Date.now() - 90 * 86400000;
     const toT = to ? dayStart(to) + 86400000 : Date.now() + 60000;
-    const list = await items('visits', F('Arrival') + ' ge ' + q(iso(fromT)) + ' and ' + F('Arrival') + ' lt ' + q(iso(toT)));
-    return list.filter(function (v) {
+    const rngT = function (n) { return F(n) + ' ge ' + q(iso(fromT)) + ' and ' + F(n) + ' lt ' + q(iso(toT + 7 * 86400000)); };
+    const res = await Promise.all([items('visits', F('Arrival') + ' ge ' + q(iso(fromT)) + ' and ' + F('Arrival') + ' lt ' + q(iso(toT))),
+      items('stops', rngT('Park')), items('lines', rngT('Time'))]);
+    const list = res[0].filter(function (v) {
       return !qq || (plate(v.Title) + ' ' + v.Driver + ' ' + v.Customer + ' V-' + v.id).indexOf(qq) >= 0;
-    }).sort(function (a, b) { return ms(b.Arrival) - ms(a.Arrival); }).slice(0, 300).map(function (v) {
-      return { id: String(v.id), plate: String(v.Title), driver: String(v.Driver || ''), customer: String(v.Customer || ''), purpose: String(v.Purpose || ''),
-        arrival: ms(v.Arrival), exit: ms(v.Exit), status: v.Status === 'IN' ? 'داخل الموقع' : 'خرج', first: hName(v.FirstHangar) };
-    });
+    }).sort(function (a, b) { return ms(b.Arrival) - ms(a.Arrival); }).slice(0, 300);
+    const sByV = groupBy(res[1], 'VisitId'), lByS = groupBy(res[2], 'StopId');
+    Object.keys(sByV).forEach(function (k) { sByV[k].sort(byPark); });
+    const m = movementRows(list, sByV, lByS, 0);
+    const f0 = from || dayKey(fromT), t0 = to || dayKey(Date.now());
+    return { title: 'نتائج البحث في السجل', columns: MOVE_COLS, rows: m.rows, ids: m.ids, visits: list.length, more: list.length >= 300,
+      totals: ['المجموع: ' + list.length + ' زيارة'], range: f0.split('-').reverse().join('/') + ' – ' + t0.split('-').reverse().join('/'),
+      meta: reportMeta(f0, t0, 0, '', qtext ? [['البحث:', String(qtext)]] : []) };
   }
 
   async function getVisit(_, id) {
@@ -869,16 +903,13 @@
     const qOf = function (vid) { const o = {}; (sByV[vid] || []).forEach(function (s) { (lByS[s.id] || []).forEach(function (l) { add(o, l.Move + ' ' + l.Unit, Number(l.Qty)); }); }); return o; };
 
     switch (type) {
-      case 'log':
-        out.columns = ['السيارة', 'السائق', 'العميل', 'الغاية', 'الصنف', 'المسار', 'الكميات', 'الوصول', 'الخروج', 'المدة'];
-        vlist.sort(function (x, y) { return ms(x.Arrival) - ms(y.Arrival); }).forEach(function (v) {
-          const vs = sByV[v.id] || [];
-          out.rows.push([v.Title, v.Driver, v.Customer, v.Purpose, v.Category,
-            vs.length ? vs.map(function (s) { return hName(s.Hangar) + ' ر' + s.Ramp; }).join(' ← ') : hName(v.FirstHangar),
-            qtyText(qOf(v.id)), dm(v.Arrival), v.Exit ? dm(v.Exit) : 'داخل الموقع', v.Exit ? fmtMins(minsBetween(ms(v.Arrival), ms(v.Exit))) : '—']);
-        });
-        out.totals = ['المجموع: ' + out.rows.length + ' زيارة'];
+      case 'log': {
+        out.columns = MOVE_COLS;
+        const mv = movementRows(vlist, sByV, lByS, hf);
+        out.rows = mv.rows; out.ids = mv.ids;
+        out.totals = ['المجموع: ' + vlist.length + ' زيارة'];
         break;
+      }
       case 'daily': {
         out.columns = ['اليوم', 'الهنجر', 'مركبات', 'تحميل', 'تنزيل', 'نقل داخلي', 'الكميات'];
         const g = {};
@@ -1004,6 +1035,7 @@
     out.range = from.split('-').reverse().join('/') + ' – ' + to.split('-').reverse().join('/');
     out.filters = (hf ? hName(hf) : 'كل الهناجر') + (cq ? ' · العميل: ' + cq : '');
     out.printed = dm(Date.now());
+    out.meta = reportMeta(from, to, hf, cq);
     return out;
   }
 
