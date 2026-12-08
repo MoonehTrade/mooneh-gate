@@ -252,8 +252,35 @@
   .fchip.on { background: var(--accent); border-color: var(--accent); }
   .mstats div { background: #f5f5f5; border-radius: 4px; }
 
-  /* ===== تصميم: خلفية الصورة + أزرار الشريط ===== */
-  header.top { background: linear-gradient(90deg, #0e1620, #142a44 60%, #0c3358); border-bottom: 2px solid #00c7ed; box-shadow: 0 4px 18px rgba(0,0,0,.18); }
+  /* ===== خلفية الصورة بكل الشاشات ===== */
+  html { background: #0b1d33; }
+  body { background: radial-gradient(1200px 500px at 50% -120px, rgba(0,199,237,.22), transparent 70%), radial-gradient(900px 600px at 100% 100%, rgba(0,114,237,.18), transparent 70%), linear-gradient(180deg, #12385d 0, #0b1d33 420px, #061a2c 100%); background-attachment: fixed; min-height: 100vh; }
+  #app > .sub, #app > p, .meta:not(.panel .meta) { color: #c5d7e2; }
+  .tabs .tab { background: rgba(255,255,255,.92); }
+  .tabs .tab.on { background: #fff; color: #061a2c; border-color: #00c7ed; box-shadow: inset 0 -3px 0 #00c7ed; }
+  .kpi { border-top-color: #00c7ed !important; }
+  .kpi.hot { border-top-color: #f2b84b !important; }
+  .kpi b { color: #061a2c; }
+  .tag { background: #fdf0d5; color: #7a4d00; }
+  .alert.l1 { border-inline-start-color: #f2b84b; }
+  :root { --warn-bg: #fdf0d5; --warn: #7a4d00; }
+  .rp.late { background: #fdf0d5; border-color: #f2b84b; }
+  .st2.late { background: #fdf0d5; color: #7a4d00; }
+  .count { background: #00c7ed; color: #061a2c; }
+  .uchip i { background: #00c7ed; }
+  .panel, .mpanel, .kpi, .archbar, .login.panel { box-shadow: 0 10px 30px -16px rgba(0,0,0,.6); }
+  body.arch .archbar { background: #fff7e6; }
+  .hpanel { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; box-shadow: 0 10px 30px -16px rgba(0,0,0,.6); }
+  .rmeta { border-collapse: collapse; margin: 4px 0 12px; font-size: 15px; }
+  .rmeta th { text-align: start; color: var(--soft); font-weight: 600; padding: 2px 0 2px 14px; }
+  .rmeta td { padding: 2px 0; font-weight: 600; }
+  .tscroll { overflow-x: auto; }
+  table.rt th, table.rt td { white-space: nowrap; }
+  table.rt td.n { text-align: center; font-weight: 700; }
+  .rep-head h2 { text-align: center; }
+  @media print { html, body { background: #fff !important; } }
+  /* ===== تصميم: أزرار الشريط ===== */
+  header.top { background: linear-gradient(90deg, #061a2c, #0b2846 60%, #0d3560); border-bottom: 2px solid #00c7ed; box-shadow: 0 4px 18px rgba(0,0,0,.18); }
   .hact { margin-inline-start: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .hbtn { display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 18px; border-radius: 6px; border: 0; background: #0072ed; color: #fff !important; font: 600 16px Inter, 'IBM Plex Sans Arabic', sans-serif; text-decoration: none; cursor: pointer; white-space: nowrap; transition: background .15s, transform .15s; }
   .hbtn:hover { background: #0054b1; transform: translateY(-1px); }
@@ -263,7 +290,7 @@
   .uchip i { font-style: normal; width: 32px; height: 32px; border-radius: 50%; background: #00c7ed; color: #061a2c; display: grid; place-items: center; font-weight: 700; }
   .btn.xl { background: #1d7a4f; color: #fff; }
   .btn.xl:hover { background: #155c3b; }
-  .hero { min-height: calc(100vh - 60px); background: linear-gradient(180deg, #0b1d33, #07121f); display: flex; flex-direction: column; align-items: center; padding: 0 0 40px; }
+  .hero { min-height: calc(100vh - 60px); display: flex; flex-direction: column; align-items: center; padding: 20px 0 40px; }
   .banner { width: 100%; line-height: 0; border-bottom: 2px solid #00c7ed; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
   .banner img { width: 100%; height: auto; display: block; }
   .hero-in { margin-top: 28px; padding: 0 18px; }
@@ -398,7 +425,7 @@ function renderHome() {
   if (own) { location.replace(url(own)); return; }
   $('#app').innerHTML =
     '<header class="top"><div class="brand"><h1>مونة · حركة المركبات</h1><small>اختر الشاشة</small></div></header>' +
-    '<div class="hero"><div class="banner"><img src="bg.jpg" alt="Mooneh Warehousing &amp; Logistics"></div><div class="hero-in"><div class="hero-t"><b>مونة · حركة المركبات</b><span>البوابة والأمن الداخلي ومتابعة الإدارة، بنظام واحد</span></div>' +
+    '<div class="hero"><div class="hero-in"><div class="hero-t"><b>مونة · حركة المركبات</b><span>البوابة والأمن الداخلي ومتابعة الإدارة، بنظام واحد</span></div>' +
     '<div class="tiles">' + [
       ['?s=manager', '🛡️', 'مدير الأمن', 'المتابعة · التعديل · التقارير · القوائم', 'dk'],
       ['?s=manager&v=1', '📊', 'الإدارة', 'المتابعة والتقارير · عرض فقط', 'dk'],
@@ -592,7 +619,7 @@ function renderHangarShell() {
   $('#app').innerHTML =
     '<header class="top"><div class="brand"><h1>مونة ' + esc(BOOT.hangar) + ' · الأمن الداخلي</h1><small>مونة · حركة المركبات</small></div>' +
     '<span class="clock" id="clock"></span></header>' +
-    '<main><div class="ramps-strip" id="strip"></div><div id="lists"></div></main>';
+    '<main><div class="hpanel"><div class="ramps-strip" id="strip"></div><div id="lists"></div></div></main>';
 }
 
 function renderHangarLists() {
@@ -820,7 +847,7 @@ function renderManagerShell() {
     '<section id="paneSearch" class="hidden"><div class="mpanel">' +
       '<div class="fbar"><input id="s_q" placeholder="رقم السيارة أو السائق أو العميل (اختياري)" autocomplete="off">' +
       '<label class="sub">من <input type="date" id="s_from"></label><label class="sub">إلى <input type="date" id="s_to"></label>' +
-      '<button class="btn small" id="s_go">بحث</button></div><div id="s_res"><div class="empty">اكتب رقم سيارة أو اختر فترة واكبس بحث. اكبس على أي زيارة لعرضها وتعديلها.</div></div>' +
+      '<button class="btn small" id="s_go">بحث</button><button class="btn small dark" id="s_print">🖨 طباعة</button><button class="btn small xl" id="s_xls">⬇ Excel</button></div><div id="s_res"><div class="empty">اكتب رقم سيارة أو اختر فترة واكبس بحث. اكبس على أي زيارة لعرضها وتعديلها.</div></div>' +
     '</div></section>' +
     '<section id="paneReports" class="hidden"><div class="mpanel">' +
       '<div class="fbar"><select id="r_type" style="min-width:240px;padding:10px;border:2px solid var(--line);border-radius:10px"></select>' +
@@ -890,6 +917,8 @@ function renderManagerShell() {
   $('#o_filter').onchange = drawOptions;
   $('#o_q').oninput = drawOptions;
   $('#s_go').onclick = runSearch;
+  $('#s_print').onclick = function () { if (!st.search) return toast('اعمل بحث أولاً', true); printNow(); };
+  $('#s_xls').onclick = function () { if (!st.search || !st.search.visits) return toast('اعمل بحث أولاً', true); reportXlsx(st.search); };
   $('#s_q').onkeydown = function (e) { if (e.key === 'Enter') runSearch(); };
 }
 
@@ -963,14 +992,28 @@ function renderManager() {
   $$('#paneLive [data-v]').forEach(function (el) { el.onclick = function () { openVisit(el.dataset.v); }; });
 }
 
+function repTable(r, chart) {
+  const meta = (r.meta || []).map(function (m) { return '<tr><th>' + esc(m[0]) + '</th><td>' + esc(m[1]) + '</td></tr>'; }).join('');
+  return '<div class="rep-head"><h2>مونة · ' + esc(r.title) + '</h2></div>' +
+    (meta ? '<table class="rmeta">' + meta + '</table>' : '') + (chart || '') +
+    (r.rows.length ? '<div class="tscroll"><table class="t rt"><tr>' + r.columns.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>' +
+      r.rows.map(function (row, i) {
+        return '<tr' + (r.ids ? ' class="click" data-v="' + esc(r.ids[i]) + '"' : '') + '>' + row.map(function (c, j) {
+          return '<td' + (typeof c === 'number' ? ' class="n"' : '') + '>' + (j === 0 && r.ids ? '<span class="pl">' + esc(c) + '</span>' : esc(c)) + '</td>';
+        }).join('') + '</tr>';
+      }).join('') +
+      (r.totals ? '<tr class="rep-total">' + (r.totals.length === 1 ? '<td colspan="' + r.columns.length + '">' + esc(r.totals[0]) + '</td>'
+        : r.columns.map(function (c, i) { return '<td>' + esc(r.totals[i] || '') + '</td>'; }).join('')) + '</tr>' : '') +
+      '</table></div>' : '<div class="empty">لا توجد بيانات في هذه الفترة</div>') +
+    (r.note ? '<p class="sub">' + esc(r.note) + '</p>' : '');
+}
+
 function runSearch() {
   $('#s_res').innerHTML = '<p class="meta">جارٍ البحث…</p>';
-  api('searchVisits', st.pin, $('#s_q').value, $('#s_from').value, $('#s_to').value).then(function (rows) {
-    $('#s_res').innerHTML = rows.length ? '<p class="sub">' + rows.length + (rows.length >= 300 ? '+ (أول 300)' : '') + ' زيارة</p><table class="t"><tr><th>السيارة</th><th>السائق</th><th>العميل</th><th>الغاية</th><th>الهنجر</th><th>الوصول</th><th>الخروج</th><th>الحالة</th></tr>' +
-      rows.map(function (v) {
-        return '<tr class="click" data-v="' + esc(v.id) + '"><td><span class="pl">' + esc(v.plate) + '</span></td><td>' + esc(v.driver) + '</td><td>' + esc(v.customer) + '</td><td>' + esc(v.purpose) +
-          '</td><td>' + esc(v.first) + '</td><td>' + dt(v.arrival) + '</td><td>' + dt(v.exit) + '</td><td><span class="st2' + (v.exit ? '' : ' ok') + '">' + esc(v.status) + '</span></td></tr>';
-      }).join('') + '</table>' : '<div class="empty">لا توجد نتائج</div>';
+  st.search = null;
+  api('searchVisits', st.pin, $('#s_q').value, $('#s_from').value, $('#s_to').value).then(function (r) {
+    st.search = r;
+    $('#s_res').innerHTML = r.visits ? '<p class="sub">' + r.visits + (r.more ? '+ (أول 300)' : '') + ' زيارة · اكبس على أي سطر لفتح الزيارة</p>' + repTable(r) : '<div class="empty">لا توجد نتائج</div>';
     $$('#s_res [data-v]').forEach(function (el) { el.onclick = function () { openVisit(el.dataset.v); }; });
   }).catch(handleErr);
 }
@@ -1174,14 +1217,17 @@ function reportXlsx(r) {
   const xe = function (v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ''); };
   const col = function (i) { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
   const num = function (v) { return typeof v === 'number' || (/^-?\d+(\.\d+)?$/.test(String(v)) && String(v).length < 12); };
-  const rows = [[{ v: 'مونة · ' + r.title, s: 2 }], [{ v: 'الفترة: ' + r.range + ' · ' + r.filters + ' · ' + r.printed, s: 3 }], [],
-    r.columns.map(function (c) { return { v: c, s: 1 }; })].concat(
+  const meta = (r.meta || []).map(function (m) { return [{ v: m[0], s: 7 }, { v: m[1], s: 8 }]; });
+  const hdrRow = 2 + meta.length + 1;
+  const rows = [[{ v: 'مونة · ' + r.title, s: 2 }], []].concat(meta, [
+    r.columns.map(function (c) { return { v: c, s: 1 }; })],
     r.rows.map(function (row) { return row.map(function (c) { return { v: c, s: 0 }; }); }),
     r.totals ? [r.columns.map(function (c, i) { return { v: r.totals[i] || '', s: 4 }; })] : [], r.note ? [[], [{ v: r.note, s: 3 }]] : []);
+  const last = col(r.columns.length - 1);
   const widths = r.columns.map(function (c, i) {
     return Math.min(45, Math.max(10, String(c).length + 4, ...r.rows.map(function (x) { return String(x[i] == null ? '' : x[i]).length + 2; })));
   });
-  let sh = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' +
+  let sh = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="' + hdrRow + '" topLeftCell="A' + (hdrRow + 1) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' +
     widths.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols><sheetData>';
   rows.forEach(function (row, ri) {
     sh += '<row r="' + (ri + 1) + '">';
@@ -1193,20 +1239,20 @@ function reportXlsx(r) {
     });
     sh += '</row>';
   });
-  sh += '</sheetData><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+  sh += '</sheetData><mergeCells count="1"><mergeCell ref="A1:' + last + '1"/></mergeCells><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
   const W = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="' + W + '">' +
     '<fonts count="4"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="15"/><color rgb="FF1F2A36"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font></fonts>' +
     '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F2A36"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6F1FD"/></patternFill></fill></fills>' +
     '<borders count="2"><border/><border><left style="thin"><color rgb="FFD8D8D8"/></left><right style="thin"><color rgb="FFD8D8D8"/></right><top style="thin"><color rgb="FFD8D8D8"/></top><bottom style="thin"><color rgb="FFD8D8D8"/></bottom></border></borders>' +
-    '<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="7">' +
+    '<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="9">' +
     '<xf borderId="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>' +
     '<xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
-    '<xf fontId="2" applyFont="1"/><xf/>' +
+    '<xf fontId="2" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf/>' +
     '<xf fontId="3" fillId="3" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/>' +
     '<xf numFmtId="3" fontId="3" fillId="3" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>' +
     '<xf numFmtId="3" borderId="1" applyNumberFormat="1" applyBorder="1"/>' +
-    '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    '<xf fontId="3" applyFont="1"/><xf applyAlignment="1"><alignment horizontal="right"/></xf>' + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
   const name = String(r.title).slice(0, 31).replace(/[\\\/?*\[\]:]/g, '-');
   const blob = zipStore([
     ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'],
@@ -1215,7 +1261,7 @@ function reportXlsx(r) {
     ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + R + '/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="' + R + '/styles" Target="styles.xml"/></Relationships>'],
     ['xl/styles.xml', styles], ['xl/worksheets/sheet1.xml', sh]]);
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = ('مونة - ' + r.title + ' - ' + r.range + '.xlsx').replace(/[\\\/:*?"<>|]/g, '-');
+  a.download = ('مونة - ' + r.title + ' - ' + (r.range || '') + '.xlsx').replace(/[\\\/:*?"<>|]/g, '-');
   document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 }
 
@@ -1235,13 +1281,8 @@ function runReport() {
           (v ? '<text x="' + (19 + h * 24) + '" y="' + (120 - bh) + '" font-size="10" text-anchor="middle">' + v + '</text>' : '');
       }).join('') + '</svg>';
     }
-    $('#r_out').innerHTML =
-      '<div class="rep-head"><h2>مونة · ' + esc(r.title) + '</h2><p>الفترة: ' + esc(r.range) + ' · ' + esc(r.filters) + ' · طُبع في ' + esc(r.printed) + '</p></div>' + chart +
-      (r.rows.length ? '<table class="t"><tr>' + r.columns.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>' +
-        r.rows.map(function (row) { return '<tr>' + row.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') +
-        (r.totals ? '<tr class="rep-total">' + r.columns.map(function (c, i) { return '<td>' + esc(r.totals[i] || '') + '</td>'; }).join('') + '</tr>' : '') +
-        '</table>' : '<div class="empty">لا توجد بيانات في هذه الفترة</div>') +
-      (r.note ? '<p class="sub">' + esc(r.note) + '</p>' : '');
+    $('#r_out').innerHTML = repTable(r, chart);
+    $$('#r_out [data-v]').forEach(function (el) { el.onclick = function () { openVisit(el.dataset.v); }; });
   }).catch(function (e) { $('#r_out').innerHTML = ''; handleErr(e); }).then(function () { st.busy = false; });
 }
 
