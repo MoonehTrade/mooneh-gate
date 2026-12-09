@@ -1171,10 +1171,12 @@
   // ===================== الزوار =====================
 
   async function getGuestState() {
-    need(['gate']);
+    need(['gate', 'manager', 'viewer']);
     const res = await Promise.all([items('guests', F('Status') + " eq 'IN'"), items('guests', F('In') + ' ge ' + q(iso(todayStart()))), options(), thresholds()]);
     const T = res[3], endT = todayStart() + T.end * 60000;
     return { now: Date.now(), depts: res[2].depts, purposes: res[2].guestPurposes, todayCount: res[1].length,
+      today: res[1].map(function (g) { return { name: String(g.Title), company: String(g.Company || ''), dept: String(g.Dept || ''), host: String(g.Host || ''), purpose: String(g.Purpose || ''), in: ms(g.In), out: g.Out ? ms(g.Out) : 0 }; })
+        .sort(function (a, b) { return b.in - a.in; }),
       inside: res[0].map(function (g) {
         return { id: String(g.id), name: String(g.Title), company: String(g.Company || ''), dept: String(g.Dept || ''), host: String(g.Host || ''),
           purpose: String(g.Purpose || ''), plate: String(g.Plate || ''), companions: Number(g.Companions || 0), in: ms(g.In), late: Date.now() > endT || ms(g.In) < todayStart() };
@@ -1241,7 +1243,7 @@
   }
 
   async function getAttendState() {
-    need(['gate']);
+    need(['gate', 'manager', 'viewer']);
     const since = Date.now() - 40 * 3600000;
     const res = await Promise.all([activeEmps(), safeItems('attend', F('Time') + ' ge ' + q(iso(since))), shiftCfg()]);
     const C = res[2], rBy = groupBy(res[1], 'EmpId');

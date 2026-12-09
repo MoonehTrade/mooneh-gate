@@ -265,6 +265,10 @@
   .btn.faded { background: #eef0f2; color: #9aa6b0; }
   .chips.tri { display: grid; grid-template-columns: repeat(3, 1fr); }
   .chips.tri .chip { padding: 14px 6px; font-size: 17px; }
+  .secbar.msec { margin: 0 0 14px; }
+  body.viewer [data-et="admin"] { display: none !important; }
+  .pill-in { display: inline-block; background: #e6f1fd; color: #0054b1; border-radius: 4px; padding: 1px 8px; font-size: 14px; font-weight: 600; }
+  .pill-out { display: inline-block; background: #eef0f2; color: #5b6b7a; border-radius: 4px; padding: 1px 8px; font-size: 14px; }
   .optog { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
   .optog button { border: 1px solid #bbb; background: #fff; border-radius: 6px; padding: 10px; font: 600 16px inherit; font-family: inherit; cursor: pointer; }
   .optog button small { display: block; font-weight: 400; font-size: 13px; color: var(--soft); }
@@ -346,9 +350,9 @@
 <div id="modal" class="modal hidden"></div>
 <div id="toast" class="hidden"></div>
 
-<script src="config.js?v=7"></script>
+<script src="config.js?v=8"></script>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.39.0/lib/msal-browser.min.js"></script>
-<script src="gate-data.js?v=7"></script>
+<script src="gate-data.js?v=8"></script>
 <script>
 const P = new URLSearchParams(location.search);
 const BOOT = {
@@ -500,6 +504,8 @@ function refresh() {
   if (st.modalOpen || st.busy) return Promise.resolve();
   if (ROLE === 'manager' && st.mDay && st.data && st.data.archive === st.mDay) return Promise.resolve();
   if (ROLE === 'gate' && st.sec === 'guest') return api('getGuestState').then(function (d) { st.gdata = d; renderGuests(); }).catch(handleErr);
+  if (ROLE === 'manager' && st.msec === 'emp') return api('getAttendState').then(function (d) { st.medata = d; renderMEmps(); }).catch(handleErr);
+  if (ROLE === 'manager' && st.msec === 'guest') return api('getGuestState').then(function (d) { st.mgdata = d; renderMGuests(); }).catch(handleErr);
   if (ROLE === 'gate' && st.sec === 'emp') return api('getAttendState').then(function (d) { st.edata = d; renderEmps(); }).catch(handleErr);
   const p = ROLE === 'gate' ? api('getGateState') : ROLE === 'manager' ? api('getManagerState', null, st.mDay || '') : api('getHangarState', null, BOOT.hangar);
   return p.then(function (d) {
@@ -1089,6 +1095,9 @@ function renderManagerShell() {
     '<span class="clock" id="clock"></span><button class="btn small" id="m_print">🖨 طباعة</button></header>' +
     '<main class="wide-main">' +
     '<div class="print-only rep-head" id="m_phead"></div>' +
+    '<div class="secbar msec" id="msecbar"><button class="sec on" data-ms="veh">🚚 حركة المركبات <b id="msV"></b></button>' +
+      '<button class="sec" data-ms="emp">👥 الموظفين <b id="msE"></b></button><button class="sec" data-ms="guest">🧑‍💼 الزوار <b id="msG"></b></button></div>' +
+    '<div id="mVeh">' +
     '<div class="tabs"><button class="tab on" data-mt="live">المتابعة</button><button class="tab" data-mt="search">' + (isViewer() ? 'البحث في السجل' : 'البحث في السجل والتعديل') + '</button><button class="tab" data-mt="reports">التقارير</button><button class="tab" data-mt="lists">القوائم</button></div>' +
     '<section id="paneLive">' +
       '<div class="archbar"><label>📅 عرض يوم <input type="date" id="m_day" max="' + localDay(Date.now()) + '"></label>' +
@@ -1124,13 +1133,27 @@ function renderManagerShell() {
       '<button class="btn wide" id="o_add" style="margin-top:10px">إضافة</button></div>' +
       '<div class="mpanel"><h2>الموجود حالياً</h2><div class="fbar"><select id="o_filter" style="padding:10px;border:2px solid var(--line);border-radius:10px"></select>' +
       '<input id="o_q" placeholder="بحث" autocomplete="off"></div><div id="o_list"><div class="empty">جارٍ التحميل…</div></div></div></div>' +
-      '<div class="mrow"><div class="mpanel"><h2>الموظفين · إضافة</h2>' +
+      '</section></div>' +
+    '<div id="mEmp" class="hidden">' +
+      '<div class="tabs"><button class="tab on" data-et="now">الحضور الآن</button><button class="tab" data-et="admin">قائمة الموظفين</button></div>' +
+      '<section id="paneEnow"><div class="kpis" id="me_kpis"></div><div class="mpanel">' +
+        '<div class="fbar"><input id="me_q" placeholder="بحث بالاسم أو الرقم أو القسم" autocomplete="off">' +
+        [['all', 'الكل'], ['in', 'متواجد'], ['out', 'غير متواجد'], ['late', 'متأخرين']].map(function (f) { return '<button class="fchip' + (f[0] === 'all' ? ' on' : '') + '" data-mef="' + f[0] + '">' + f[1] + '</button>'; }).join('') +
+        '</div><div id="me_list"><div class="empty">جارٍ التحميل…</div></div></div></section>' +
+      '<section id="paneEadmin" class="hidden">' +       '<div class="mrow"><div class="mpanel"><h2>الموظفين · إضافة</h2>' +
       '<p class="sub">كل موظف بسطر: <b>الاسم، الرقم الوظيفي، القسم، نوع الدوام</b>. نوع الدوام: شركة أو أمن أو صيانة (إذا فاضي بيصير شركة). بتقدر تلصق 4 أعمدة من Excel مباشرة.</p>' +
       '<textarea id="e_text" rows="8" style="width:100%;padding:12px;border:2px solid var(--line);border-radius:10px;font-size:17px;font-family:inherit" placeholder="أحمد خالد، 1023، الأمن، أمن"></textarea>' +
       '<button class="btn wide" id="e_add" style="margin-top:10px">إضافة الموظفين</button>' +
       '<p class="sub" style="margin-top:10px">أوقات الدوام والورديات بتتعدل من قائمة الإعدادات على SharePoint (GateSettings).</p></div>' +
-      '<div class="mpanel"><h2>الموظفين الحاليين <span class="count" id="e_cnt">0</span></h2><div class="fbar"><input id="e_aq" placeholder="بحث" autocomplete="off"></div><div id="e_alist"><div class="empty">جارٍ التحميل…</div></div></div></div>' +
-      '</section></main>' +
+      '<div class="mpanel"><h2>الموظفين الحاليين <span class="count" id="e_cnt">0</span></h2><div class="fbar"><input id="e_aq" placeholder="بحث" autocomplete="off"></div><div id="e_alist"><div class="empty">جارٍ التحميل…</div></div></div></div>' + '</section>' +
+    '</div>' +
+    '<div id="mGuest" class="hidden">' +
+      '<div class="tabs"><button class="tab on">داخل الموقع الآن</button></div>' +
+      '<div class="kpis" id="mg_kpis"></div>' +
+      '<div class="mrow"><div class="mpanel"><h2>الزوار داخل الموقع <span class="count" id="mg_cnt">0</span></h2><div id="mg_in"></div></div>' +
+      '<div class="mpanel"><h2>زوار اليوم</h2><div id="mg_today"></div></div></div>' +
+    '</div>' +
+    '</main>' +
     '<datalist id="dl_r_c">' + ((st.cfg && st.cfg.customers) || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>';
   $$('[data-mt]').forEach(function (b) {
     b.onclick = function () {
@@ -1140,9 +1163,27 @@ function renderManagerShell() {
       $('#paneSearch').classList.toggle('hidden', b.dataset.mt !== 'search');
       $('#paneReports').classList.toggle('hidden', b.dataset.mt !== 'reports');
       $('#paneLists').classList.toggle('hidden', b.dataset.mt !== 'lists');
-      if (b.dataset.mt === 'lists') { loadOptions(); loadEmpsAdmin(); }
+      if (b.dataset.mt === 'lists') loadOptions();
     };
   });
+  st.msec = 'veh'; st.meF = 'all'; st.meQ = '';
+  $('#msecbar').onclick = function (e) {
+    const b = e.target.closest('.sec'); if (!b) return;
+    st.msec = b.dataset.ms;
+    $$('#msecbar .sec').forEach(function (x) { x.classList.toggle('on', x === b); });
+    $('#mVeh').classList.toggle('hidden', st.msec !== 'veh'); $('#mEmp').classList.toggle('hidden', st.msec !== 'emp'); $('#mGuest').classList.toggle('hidden', st.msec !== 'guest');
+    st.mTab = st.msec === 'veh' ? ($('#mVeh [data-mt].on') || {}).dataset.mt || 'live' : st.msec;
+    refresh();
+  };
+  $$('[data-et]').forEach(function (b) {
+    b.onclick = function () {
+      $$('[data-et]').forEach(function (x) { x.classList.toggle('on', x === b); });
+      $('#paneEnow').classList.toggle('hidden', b.dataset.et !== 'now'); $('#paneEadmin').classList.toggle('hidden', b.dataset.et !== 'admin');
+      if (b.dataset.et === 'admin') loadEmpsAdmin();
+    };
+  });
+  $('#me_q').oninput = function () { st.meQ = this.value.trim(); renderMEmps(); };
+  $$('[data-mef]').forEach(function (b) { b.onclick = function () { st.meF = b.dataset.mef; $$('[data-mef]').forEach(function (x) { x.classList.toggle('on', x === b); }); renderMEmps(); }; });
   $$('[data-f]').forEach(function (b) {
     b.onclick = function () { st.mFilter = b.dataset.f; $$('[data-f]').forEach(function (x) { x.classList.toggle('on', x === b); }); renderManager(); };
   });
@@ -1169,7 +1210,7 @@ function renderManagerShell() {
   $('#r_xls').onclick = function () { if (!st.report) return toast('اعرض التقرير أولاً', true); reportXlsx(st.report); };
   $('#m_print').onclick = function () {
     if (st.mTab === 'reports' && !st.report) return toast('اعرض التقرير أولاً', true);
-    $('#m_phead').innerHTML = st.mTab === 'reports' ? '' : '<h2>مونة · ' + (st.mTab === 'live' ? 'لوحة متابعة الأمن' : 'نتائج البحث') + '</h2><p>طُبع في ' + dt(nowMs()) + '</p>';
+    $('#m_phead').innerHTML = st.mTab === 'reports' ? '' : '<h2>مونة · ' + ({ live: 'لوحة متابعة الأمن', emp: 'حضور الموظفين', guest: 'الزوار' }[st.mTab] || 'نتائج البحث') + '</h2><p>طُبع في ' + dt(nowMs()) + '</p>';
     printNow();
   };
   $('#o_add').onclick = function () {
@@ -1189,17 +1230,67 @@ function renderManagerShell() {
   $('#s_q').onkeydown = function (e) { if (e.key === 'Enter') runSearch(); };
 }
 
+
+// ---------- المتابعة: الموظفين والزوار ----------
+function setMsec(v, e, g) {
+  if (!$('#msV')) return;
+  if (v != null) $('#msV').textContent = '(' + v + ')';
+  if (e != null) $('#msE').textContent = e ? '(' + e + ')' : '';
+  if (g != null) $('#msG').textContent = '(' + g + ')';
+}
+function kpiHtml(list) {
+  return list.map(function (x) { return '<div class="kpi' + (x[2] ? ' hot' : '') + '"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('');
+}
+function renderMEmps() {
+  const d = st.medata; if (!d || !$('#me_list')) return;
+  $('#clock').textContent = hhmm(nowMs());
+  const tot = d.emps.length, pres = d.present, late = d.emps.filter(function (e) { return e.inside && e.lateMins; }).length,
+    work = d.emps.filter(function (e) { return !e.inside && e.lastReason === 'مغادرة عمل'; }).length;
+  setMsec(null, tot ? pres + '/' + tot : '', null);
+  $('#me_kpis').innerHTML = kpiHtml([[pres, 'متواجد'], [tot - pres, 'غير متواجد'], [late, 'متأخرين بالوردية الحالية', late > 0], [work, 'برّا بمغادرة عمل'], [tot, 'مجموع الموظفين']]);
+  if (!tot) { $('#me_list').innerHTML = '<div class="empty">ما في موظفين لسا. ضيفهم من تبويب «قائمة الموظفين».</div>'; return; }
+  const q = st.meQ, list = d.emps.filter(function (e) {
+    return (!q || (e.name + ' ' + e.no + ' ' + e.dept).indexOf(q) >= 0) &&
+      (st.meF === 'all' || (st.meF === 'in' && e.inside) || (st.meF === 'out' && !e.inside) || (st.meF === 'late' && e.inside && e.lateMins));
+  }).sort(function (a, b) { return (b.inside - a.inside) || a.name.localeCompare(b.name, 'ar'); });
+  $('#me_list').innerHTML = list.length ? '<table class="t"><thead><tr><th>الموظف</th><th>الرقم</th><th>القسم</th><th>الدوام</th><th>الحالة</th><th>آخر حركة</th></tr></thead><tbody>' + list.map(function (e) {
+    const stx = e.inside ? '<span class="pill-in">متواجد</span>' + (e.lateMins ? ' <span class="noop-b">تأخير ' + fm(e.lateMins) + '</span>' : '')
+      : '<span class="pill-out">غير متواجد</span>' + (e.lastReason ? ' <span class="sub">(' + esc(e.lastReason) + ')</span>' : '');
+    return '<tr><td><b>' + esc(e.name) + '</b></td><td>' + esc(e.no) + '</td><td>' + esc(e.dept) + '</td><td>' + (e.type === 'شركة' ? 'دوام الشركة' : esc(e.type) + (e.inside && e.shift ? ' · ' + esc(e.shift) : '')) + '</td>' +
+      '<td>' + stx + '</td><td>' + (e.last ? (e.inside ? 'دخل ' : 'خرج ') + hhmm(e.last) + ' · ' + elapsed(e.last) : '—') + '</td></tr>';
+  }).join('') + '</tbody></table>' : '<div class="empty">لا توجد نتائج</div>';
+}
+function renderMGuests() {
+  const d = st.mgdata; if (!d || !$('#mg_in')) return;
+  $('#clock').textContent = hhmm(nowMs());
+  setMsec(null, null, d.inside.length + ' داخل');
+  const late = d.inside.filter(function (x) { return x.late; }).length, byD = {};
+  d.today.forEach(function (g) { byD[g.dept || '—'] = (byD[g.dept || '—'] || 0) + 1; });
+  const topD = Object.keys(byD).sort(function (a, b) { return byD[b] - byD[a]; })[0];
+  $('#mg_kpis').innerHTML = kpiHtml([[d.inside.length, 'داخل الموقع'], [d.todayCount, 'زاروا اليوم'], [topD ? byD[topD] : 0, topD ? 'أكثر قسم: ' + topD : 'أكثر قسم'], [late, 'بعد نهاية الدوام', late > 0]]);
+  $('#mg_cnt').textContent = d.inside.length;
+  $('#mg_in').innerHTML = d.inside.length ? d.inside.map(function (x) {
+    return '<div class="card' + (x.late ? ' latecard' : '') + '"><div class="info"><b>' + esc(x.name) + (x.company ? ' · <span class="sub">' + esc(x.company) + '</span>' : '') + '</b>' +
+      '<span class="sub">' + esc(x.dept) + (x.host ? ' · ' + esc(x.host) : '') + ' · ' + esc(x.purpose) + (x.companions ? ' · مرافقين ' + x.companions : '') + '</span>' +
+      '<span class="elapsed">دخل ' + hhmm(x.in) + ' · ' + elapsed(x.in) + (x.plate ? ' · <span dir="ltr">' + esc(x.plate) + '</span>' : '') + (x.late ? ' · <span class="noop-b">بعد نهاية الدوام</span>' : '') + '</span></div></div>';
+  }).join('') : '<div class="empty">لا يوجد زوار داخل الموقع</div>';
+  $('#mg_today').innerHTML = d.today.length ? '<table class="t"><thead><tr><th>الزائر</th><th>القسم</th><th>السبب</th><th>دخول</th><th>خروج</th></tr></thead><tbody>' + d.today.map(function (g) {
+    return '<tr><td>' + esc(g.name) + (g.company ? '<div class="sub">' + esc(g.company) + '</div>' : '') + '</td><td>' + esc(g.dept) + (g.host ? '<div class="sub">' + esc(g.host) + '</div>' : '') + '</td><td>' + esc(g.purpose) + '</td>' +
+      '<td>' + hhmm(g.in) + '</td><td>' + (g.out ? hhmm(g.out) : '<span class="pill-in">داخل</span>') + '</td></tr>';
+  }).join('') + '</tbody></table>' : '<div class="empty">ما في زوار اليوم</div>';
+}
+
 function renderManager() {
   const d = st.data; if (!d || !$('#m_kpis')) return;
   $('#clock').textContent = hhmm(nowMs());
+  if (!d.archive) setMsec(d.kpi.inside + ' داخل', d.kpi.empTotal ? (d.kpi.present || 0) + '/' + d.kpi.empTotal : '', (d.kpi.guests || 0) + ' داخل');
   const k = d.kpi, A = !!d.archive, DAY = A ? 'بيوم ' + d.archive.split('-').reverse().join('/') : 'اليوم';
   document.body.classList.toggle('arch', A);
   $('#m_today').classList.toggle('hidden', !A);
   if (A) $('#m_archmsg').innerHTML = '<b>أرشيف:</b> الحالة كما كانت بنهاية يوم ' + d.archive.split('-').reverse().join('/') + ' (11:59 م)';
   else if ($('#m_archmsg').textContent !== 'جارٍ التحميل…') $('#m_archmsg').textContent = '';
   $('#m_kpis').innerHTML = [[k.inside, A ? 'داخل الموقع بنهاية اليوم' : 'داخل الموقع'], [k.waiting, 'بانتظار / بالطريق', k.waiting > 0], [k.onRamp, 'على الرمبات'],
-    [k.done, 'جاهزة للخروج'], [k.arrived, 'وصلت ' + DAY], [k.exited, 'خرجت ' + DAY], [k.noop || 0, 'بدون عملية ' + DAY, k.noop > 0],
-    [k.guests || 0, A ? 'زوار بنهاية اليوم' : 'زوار داخل الموقع']].concat(A ? [] : [[(k.present || 0) + (k.empTotal ? ' / ' + k.empTotal : ''), 'موظفين متواجدين']]).map(function (x) {
+    [k.done, 'جاهزة للخروج'], [k.arrived, 'وصلت ' + DAY], [k.exited, 'خرجت ' + DAY], [k.noop || 0, 'بدون عملية ' + DAY, k.noop > 0]].map(function (x) {
     return '<div class="kpi' + (x[2] ? ' hot' : '') + '"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>';
   }).join('');
   $('#m_acount').textContent = d.alerts.length;
