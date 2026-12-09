@@ -360,9 +360,9 @@
 <div id="modal" class="modal hidden"></div>
 <div id="toast" class="hidden"></div>
 
-<script src="config.js?v=10"></script>
+<script src="config.js?v=11"></script>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.39.0/lib/msal-browser.min.js"></script>
-<script src="gate-data.js?v=10"></script>
+<script src="gate-data.js?v=11"></script>
 <script>
 const P = new URLSearchParams(location.search);
 const BOOT = {
@@ -1108,7 +1108,7 @@ function renderManagerShell() {
     '<div class="secbar msec" id="msecbar"><button class="sec on" data-ms="veh">🚚 حركة المركبات <b id="msV"></b></button>' +
       '<button class="sec" data-ms="emp">👥 الموظفين <b id="msE"></b></button><button class="sec" data-ms="guest">🧑‍💼 الزوار <b id="msG"></b></button></div>' +
     '<div id="mVeh">' +
-    '<div class="tabs"><button class="tab on" data-mt="live">المتابعة</button><button class="tab" data-mt="search">' + (isViewer() ? 'البحث في السجل' : 'البحث في السجل والتعديل') + '</button><button class="tab" data-mt="reports">التقارير</button><button class="tab" data-mt="lists">القوائم</button></div>' +
+    '<div class="tabs"><button class="tab on" data-mt="live">المتابعة</button><button class="tab" data-mt="reports">السجل والتقارير</button><button class="tab" data-mt="lists">القوائم</button></div>' +
     '<section id="paneLive">' +
       '<div class="archbar"><label>📅 عرض يوم <input type="date" id="m_day" max="' + localDay(Date.now()) + '"></label>' +
         '<button class="btn small ghost hidden" id="m_today">رجوع لليوم</button><span id="m_archmsg" class="sub"></span></div>' +
@@ -1228,6 +1228,8 @@ function renderManagerShell() {
   st.mTab = 'live';
   api('getReportList').then(function (list) { st.repList = list; fillReports(st.repSec || 'veh'); }).catch(handleErr);
   $('#r_go').onclick = runReport;
+  $('#r_type').onchange = function () { if (st.repSec === 'veh') $('#r_c').placeholder = this.value === 'log' ? 'رقم السيارة أو العميل أو السائق' : 'العميل (اختياري)'; };
+  $('#r_c').onkeydown = function (e) { if (e.key === 'Enter') runReport(); };
   $('#r_print').onclick = function () { if (!st.report) return toast('اعرض التقرير أولاً', true); printNow(); };
   $('#r_xls').onclick = function () { if (!st.report) return toast('اعرض التقرير أولاً', true); reportXlsx(st.report); };
   $('#m_print').onclick = function () {
@@ -1339,7 +1341,7 @@ function placeReports(sec) {
     $('#r_out').innerHTML = '<div class="empty">اختر التقرير والفترة واكبس «عرض التقرير».</div>';
   }
   $('#r_h').classList.toggle('hidden', sec !== 'veh'); if (sec !== 'veh') $('#r_h').value = '0';
-  $('#r_c').placeholder = sec === 'emp' ? 'الموظف أو القسم (اختياري)' : sec === 'guest' ? 'الزائر أو القسم (اختياري)' : 'العميل (اختياري)';
+  $('#r_c').placeholder = sec === 'emp' ? 'الموظف أو القسم (اختياري)' : sec === 'guest' ? 'الزائر أو القسم (اختياري)' : ($('#r_type').value === 'log' ? 'رقم السيارة أو العميل أو السائق' : 'العميل (اختياري)');
   $('#r_c').setAttribute('list', sec === 'veh' ? 'dl_r_c' : '');
 }
 
@@ -1461,6 +1463,7 @@ function runSearch() {
 }
 
 function openVisit(id) {
+  if (st.modalOpen && st.visit && String(st.visit.id) === String(id)) st.repDirty = true;
   if (!st.modalOpen) openModal('<p class="meta">جارٍ التحميل…</p>');
   api('getVisit', st.pin, id).then(function (v) { st.visit = v; renderVisitCard(); }).catch(function (e) { closeModal(); handleErr(e); });
 }
@@ -1725,7 +1728,7 @@ function runReport() {
           (v ? '<text x="' + (19 + h * 24) + '" y="' + (120 - bh) + '" font-size="10" text-anchor="middle">' + v + '</text>' : '');
       }).join('') + '</svg>';
     }
-    $('#r_out').innerHTML = repTable(r, chart);
+    $('#r_out').innerHTML = (r.ids && r.ids.length ? '<p class="sub">' + (isViewer() ? 'اكبس على أي سطر لعرض تفاصيل الزيارة' : 'اكبس على أي سطر لفتح الزيارة وتعديلها') + '</p>' : '') + repTable(r, chart);
     $$('#r_out [data-v]').forEach(function (el) { el.onclick = function () { openVisit(el.dataset.v); }; });
   }).catch(function (e) { $('#r_out').innerHTML = ''; handleErr(e); }).then(function () { st.busy = false; });
 }
@@ -1739,6 +1742,7 @@ function openModal(html) {
 }
 function closeModal() {
   st.modalOpen = false;
+  if (st.repDirty) { st.repDirty = false; if (st.mTab === 'reports' && st.report && st.repSec === 'veh') setTimeout(runReport, 50); }
   $('#modal').classList.add('hidden');
   $('#modal').innerHTML = '';
 }

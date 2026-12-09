@@ -937,7 +937,7 @@
 
   // ---------- مدير الأمن: التقارير ----------
   const REPORTS = [
-    { id: 'log', name: 'سجل الحركة' }, { id: 'daily', name: 'ملخص يومي حسب الهنجر' }, { id: 'times', name: 'أوقات الانتظار والعمل' },
+    { id: 'log', name: 'سجل الحركة · بحث وتعديل' }, { id: 'daily', name: 'ملخص يومي حسب الهنجر' }, { id: 'times', name: 'أوقات الانتظار والعمل' },
     { id: 'ramps', name: 'إشغال الرمبات' }, { id: 'customers', name: 'الحركة حسب العميل' }, { id: 'rooms', name: 'الكميات حسب الغرفة' },
     { id: 'transfers', name: 'النقل الداخلي' }, { id: 'peak', name: 'أوقات الذروة' }, { id: 'audit', name: 'التدقيق: حالات تحتاج مراجعة' },
     { id: 'edits', name: 'سجل تعديلات مدير الأمن' }, { id: 'noop', name: 'الزيارات بدون عملية' }, { id: 'guests', name: 'سجل الزوار' },
@@ -965,8 +965,9 @@
     const sByV = groupBy(stops, 'VisitId'), lByS = groupBy(lines, 'StopId');
     Object.keys(sByV).forEach(function (k) { sByV[k].sort(byPark); });
     const custOk = function (c) { return !cq || String(c || '').indexOf(cq) >= 0; };
+    const qq = type === 'log' && cq ? (/\d/.test(cq) ? plate(cq) : cq) : '';
     const vlist = visits.filter(function (v) {
-      return custOk(v.Customer) && (!hf || Number(v.FirstHangar) === hf || (sByV[v.id] || []).some(function (s) { return Number(s.Hangar) === hf; }));
+      return (type === 'log' ? (!qq || (plate(v.Title) + ' ' + v.Driver + ' ' + v.Customer + ' V-' + v.id).indexOf(qq) >= 0) : custOk(v.Customer)) && (!hf || Number(v.FirstHangar) === hf || (sByV[v.id] || []).some(function (s) { return Number(s.Hangar) === hf; }));
     });
     const slist = stops.filter(function (s) { return (!hf || Number(s.Hangar) === hf) && custOk(s.Customer); });
     const add = function (o, k, n) { o[k] = (o[k] || 0) + n; };
@@ -1064,7 +1065,7 @@
           const vs = sByV[v.id] || [], tr = [];
           for (let i = 1; i < vs.length; i++) if (vs[i - 1].Depart) tr.push(minsBetween(ms(vs[i - 1].Depart), ms(vs[i].Park)));
           out.rows.push([v.Title, v.Customer, vs.map(function (s) { return hName(s.Hangar); }).join(' ← ') || '—', qtyText(qOf(v.id)),
-            tr.length ? tr.map(fmtMins).join(' + ') : '—', dm(v.Arrival), v.Exit ? dm(v.Exit) : 'داخل الموقع']);
+            tr.length ? tr.map(fmtMins).join(' + ') : '—', dm(v.Arrival), v.Exit ? dm(v.Exit) : 'داخل الموقع']); (out.ids = out.ids || []).push(String(v.id));
         });
         out.totals = ['المجموع: ' + out.rows.length + ' عملية نقل'];
         break;
@@ -1091,7 +1092,7 @@
             if (s.Depart && !(lByS[s.id] || []).length) is.push('محطة بدون كميات · ' + hName(s.Hangar));
           });
           if (vs[0]) { const w = minsBetween(ms(v.Arrival), ms(vs[0].Park)); if (w > T.wait) is.push('انتظار ' + fmtMins(w) + ' قبل الرمبة'); }
-          is.forEach(function (x) { out.rows.push([v.Title, v.Customer, dm(v.Arrival), x]); });
+          is.forEach(function (x) { out.rows.push([v.Title, v.Customer, dm(v.Arrival), x]); (out.ids = out.ids || []).push(String(v.id)); });
         });
         out.totals = ['المجموع: ' + out.rows.length + ' حالة'];
         break;
@@ -1106,8 +1107,8 @@
         const byR = {}, byC = {};
         vlist.forEach(function (v) {
           const vs = (sByV[v.id] || []).filter(function (x) { return x.NoOp && (!hf || Number(x.Hangar) === hf); });
-          vs.forEach(function (x) { out.rows.push([dDate(x.Depart || x.Park), v.Title, x.Customer || v.Customer, v.Purpose, 'على الرمبة', hName(x.Hangar), x.NoOp, x.NoOpNote || '']); add(byR, x.NoOp, 1); add(byC, x.Customer || v.Customer, 1); });
-          if (v.NoOp && !vs.length) { out.rows.push([dDate(v.Exit || v.Arrival), v.Title, v.Customer, v.Purpose, 'قبل الاصطفاف (البوابة)', hName(v.FirstHangar), v.NoOp, v.NoOpNote || '']); add(byR, v.NoOp, 1); add(byC, v.Customer, 1); }
+          vs.forEach(function (x) { (out.ids = out.ids || []).push(String(v.id)); out.rows.push([dDate(x.Depart || x.Park), v.Title, x.Customer || v.Customer, v.Purpose, 'على الرمبة', hName(x.Hangar), x.NoOp, x.NoOpNote || '']); add(byR, x.NoOp, 1); add(byC, x.Customer || v.Customer, 1); });
+          if (v.NoOp && !vs.length) { (out.ids = out.ids || []).push(String(v.id)); out.rows.push([dDate(v.Exit || v.Arrival), v.Title, v.Customer, v.Purpose, 'قبل الاصطفاف (البوابة)', hName(v.FirstHangar), v.NoOp, v.NoOpNote || '']); add(byR, v.NoOp, 1); add(byC, v.Customer, 1); }
         });
         out.totals = ['المجموع: ' + out.rows.length + ' حالة'];
         out.note = 'حسب السبب: ' + (Object.keys(byR).map(function (k) { return k + ' ' + byR[k]; }).join(' · ') || '—') + '  |  حسب العميل: ' + (Object.keys(byC).sort(function (x, y) { return byC[y] - byC[x]; }).map(function (k) { return k + ' ' + byC[k]; }).join(' · ') || '—');
