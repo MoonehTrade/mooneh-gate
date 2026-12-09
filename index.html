@@ -360,9 +360,9 @@
 <div id="modal" class="modal hidden"></div>
 <div id="toast" class="hidden"></div>
 
-<script src="config.js?v=9"></script>
+<script src="config.js?v=10"></script>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.39.0/lib/msal-browser.min.js"></script>
-<script src="gate-data.js?v=9"></script>
+<script src="gate-data.js?v=10"></script>
 <script>
 const P = new URLSearchParams(location.search);
 const BOOT = {
@@ -1145,11 +1145,12 @@ function renderManagerShell() {
       '<input id="o_q" placeholder="بحث" autocomplete="off"></div><div id="o_list"><div class="empty">جارٍ التحميل…</div></div></div></div>' +
       '</section></div>' +
     '<div id="mEmp" class="hidden">' +
-      '<div class="tabs"><button class="tab on" data-et="now">الحضور الآن</button><button class="tab" data-et="admin">قائمة الموظفين</button></div>' +
+      '<div class="tabs"><button class="tab on" data-et="now">الحضور الآن</button><button class="tab" data-et="rep">تقارير الدوام</button><button class="tab" data-et="admin">قائمة الموظفين</button></div>' +
       '<section id="paneEnow"><div class="kpis" id="me_kpis"></div><div class="mpanel">' +
         '<div class="fbar"><input id="me_q" placeholder="بحث بالاسم أو الرقم أو القسم" autocomplete="off">' +
         [['all', 'الكل'], ['in', 'متواجد'], ['out', 'غير متواجد'], ['late', 'متأخرين']].map(function (f) { return '<button class="fchip' + (f[0] === 'all' ? ' on' : '') + '" data-mef="' + f[0] + '">' + f[1] + '</button>'; }).join('') +
         '</div><div id="me_list"><div class="empty">جارٍ التحميل…</div></div></div></section>' +
+      '<div id="repEmp"></div>' +
       '<section id="paneEadmin" class="hidden">' +       '<div class="mrow"><div class="mpanel"><h2>الموظفين · إضافة</h2>' +
       '<p class="sub">كل موظف بسطر: <b>الاسم، الرقم الوظيفي، القسم، نوع الدوام</b>. نوع الدوام: شركة أو أمن أو صيانة (إذا فاضي بيصير شركة). بتقدر تلصق 4 أعمدة من Excel مباشرة.</p>' +
       '<textarea id="e_text" rows="8" style="width:100%;padding:12px;border:2px solid var(--line);border-radius:10px;font-size:17px;font-family:inherit" placeholder="أحمد خالد، 1023، الأمن، أمن"></textarea>' +
@@ -1158,10 +1159,11 @@ function renderManagerShell() {
       '<div class="mpanel"><h2>الموظفين الحاليين <span class="count" id="e_cnt">0</span></h2><div class="fbar"><input id="e_aq" placeholder="بحث" autocomplete="off"></div><div id="e_alist"><div class="empty">جارٍ التحميل…</div></div></div></div>' + '</section>' +
     '</div>' +
     '<div id="mGuest" class="hidden">' +
-      '<div class="tabs"><button class="tab on">داخل الموقع الآن</button></div>' +
-      '<div class="kpis" id="mg_kpis"></div>' +
+      '<div class="tabs"><button class="tab on" data-gt="now">داخل الموقع الآن</button><button class="tab" data-gt="rep">تقارير الزوار</button></div>' +
+      '<section id="paneGnow"><div class="kpis" id="mg_kpis"></div>' +
       '<div class="mrow"><div class="mpanel"><h2>الزوار داخل الموقع <span class="count" id="mg_cnt">0</span></h2><div id="mg_in"></div></div>' +
-      '<div class="mpanel"><h2>زوار اليوم</h2><div id="mg_today"></div></div></div>' +
+      '<div class="mpanel"><h2>زوار اليوم</h2><div id="mg_today"></div></div></div></section>' +
+      '<div id="repGuest"></div>' +
     '</div>' +
     '</main>' +
     '<datalist id="dl_r_c">' + ((st.cfg && st.cfg.customers) || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>';
@@ -1174,6 +1176,7 @@ function renderManagerShell() {
       $('#paneReports').classList.toggle('hidden', b.dataset.mt !== 'reports');
       $('#paneLists').classList.toggle('hidden', b.dataset.mt !== 'lists');
       if (b.dataset.mt === 'lists') loadOptions();
+      if (b.dataset.mt === 'reports') placeReports('veh');
     };
   });
   st.msec = 'veh'; st.meF = 'all'; st.meQ = '';
@@ -1182,14 +1185,25 @@ function renderManagerShell() {
     st.msec = b.dataset.ms;
     $$('#msecbar .sec').forEach(function (x) { x.classList.toggle('on', x === b); });
     $('#mVeh').classList.toggle('hidden', st.msec !== 'veh'); $('#mEmp').classList.toggle('hidden', st.msec !== 'emp'); $('#mGuest').classList.toggle('hidden', st.msec !== 'guest');
-    st.mTab = st.msec === 'veh' ? ($('#mVeh [data-mt].on') || {}).dataset.mt || 'live' : st.msec;
+    const on = st.msec === 'veh' ? $('#mVeh [data-mt].on') : st.msec === 'emp' ? $('#mEmp [data-et].on') : $('#mGuest [data-gt].on');
+    if (on) on.click();
     refresh();
   };
   $$('[data-et]').forEach(function (b) {
     b.onclick = function () {
       $$('[data-et]').forEach(function (x) { x.classList.toggle('on', x === b); });
       $('#paneEnow').classList.toggle('hidden', b.dataset.et !== 'now'); $('#paneEadmin').classList.toggle('hidden', b.dataset.et !== 'admin');
+      st.mTab = b.dataset.et === 'rep' ? 'reports' : 'emp';
+      if (b.dataset.et === 'rep') placeReports('emp'); else $('#paneReports').classList.add('hidden');
       if (b.dataset.et === 'admin') loadEmpsAdmin();
+    };
+  });
+  $$('[data-gt]').forEach(function (b) {
+    b.onclick = function () {
+      $$('[data-gt]').forEach(function (x) { x.classList.toggle('on', x === b); });
+      $('#paneGnow').classList.toggle('hidden', b.dataset.gt !== 'now');
+      st.mTab = b.dataset.gt === 'rep' ? 'reports' : 'guest';
+      if (b.dataset.gt === 'rep') placeReports('guest'); else $('#paneReports').classList.add('hidden');
     };
   });
   $('#me_q').oninput = function () { st.meQ = this.value.trim(); renderMEmps(); };
@@ -1212,9 +1226,7 @@ function renderManagerShell() {
   $('#s_from').value = iso; $('#s_to').value = iso;
   $('#r_from').value = iso; $('#r_to').value = iso;
   st.mTab = 'live';
-  api('getReportList').then(function (list) {
-    $('#r_type').innerHTML = list.map(function (r) { return '<option value="' + r.id + '">' + esc(r.name) + '</option>'; }).join('');
-  }).catch(handleErr);
+  api('getReportList').then(function (list) { st.repList = list; fillReports(st.repSec || 'veh'); }).catch(handleErr);
   $('#r_go').onclick = runReport;
   $('#r_print').onclick = function () { if (!st.report) return toast('اعرض التقرير أولاً', true); printNow(); };
   $('#r_xls').onclick = function () { if (!st.report) return toast('اعرض التقرير أولاً', true); reportXlsx(st.report); };
@@ -1310,6 +1322,26 @@ function openEmpHist(id, from, to) {
   }).catch(function (er) { if ($('#hwrap')) $('#hwrap').innerHTML = '<h2>' + esc(e.name) + '</h2><div class="msg err">' + esc(er.message) + '</div><button class="btn ghost" onclick="closeModal()">إغلاق</button>'; });
 }
 function dayName(k) { return ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][new Date(k + 'T12:00:00').getDay()]; }
+
+const REP_SEC = { guests: 'guest', attday: 'emp', attmonth: 'emp' };
+function fillReports(sec) {
+  if (!st.repList || !$('#r_type')) return;
+  $('#r_type').innerHTML = st.repList.filter(function (r) { return (REP_SEC[r.id] || 'veh') === sec; })
+    .map(function (r) { return '<option value="' + r.id + '">' + esc(r.name) + '</option>'; }).join('');
+}
+function placeReports(sec) {
+  const pane = $('#paneReports'), host = sec === 'emp' ? $('#repEmp') : sec === 'guest' ? $('#repGuest') : $('#mVeh');
+  if (pane.parentNode !== host) host.appendChild(pane);
+  pane.classList.remove('hidden');
+  if (st.repSec !== sec) {
+    st.repSec = sec; st.report = null;
+    fillReports(sec);
+    $('#r_out').innerHTML = '<div class="empty">اختر التقرير والفترة واكبس «عرض التقرير».</div>';
+  }
+  $('#r_h').classList.toggle('hidden', sec !== 'veh'); if (sec !== 'veh') $('#r_h').value = '0';
+  $('#r_c').placeholder = sec === 'emp' ? 'الموظف أو القسم (اختياري)' : sec === 'guest' ? 'الزائر أو القسم (اختياري)' : 'العميل (اختياري)';
+  $('#r_c').setAttribute('list', sec === 'veh' ? 'dl_r_c' : '');
+}
 
 function renderMGuests() {
   const d = st.mgdata; if (!d || !$('#mg_in')) return;

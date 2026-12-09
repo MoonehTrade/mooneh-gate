@@ -752,10 +752,10 @@
     });
     return { rows: rows, ids: ids };
   }
-  function reportMeta(from, to, hf, cq, extra) {
+  function reportMeta(from, to, hf, cq, extra, kind) {
     const now = Date.now();
-    return [['الفترة من:', from ? from.split('-').reverse().join('/') : ''], ['الفترة الى:', to ? to.split('-').reverse().join('/') : ''],
-      ['الهنجر:', hf ? hName(hf) : 'كل الهناجر']].concat(cq ? [['العميل:', cq]] : [], extra || [],
+    return [['الفترة من:', from ? from.split('-').reverse().join('/') : ''], ['الفترة الى:', to ? to.split('-').reverse().join('/') : '']]
+      .concat(kind ? [] : [['الهنجر:', hf ? hName(hf) : 'كل الهناجر']], cq ? [[kind === 'emp' ? 'البحث:' : kind === 'guest' ? 'البحث:' : 'العميل:', cq]] : [], extra || [],
       [['تاريخ الطباعة:', dDate(now)], ['وقت الطباعة:', tAm(now)]]);
   }
 
@@ -1163,7 +1163,7 @@
     out.range = from.split('-').reverse().join('/') + ' – ' + to.split('-').reverse().join('/');
     out.filters = (hf ? hName(hf) : 'كل الهناجر') + (cq ? ' · العميل: ' + cq : '');
     out.printed = dm(Date.now());
-    out.meta = reportMeta(from, to, hf, cq);
+    out.meta = reportMeta(from, to, hf, cq, null, { guests: 'guest', attday: 'emp', attmonth: 'emp' }[type]);
     return out;
   }
 
