@@ -277,6 +277,9 @@
   .htl { border-right: 3px solid #00c7ed; padding-right: 12px; max-height: 52vh; overflow: auto; }
   .hday { font-size: 14px; color: #12385d; font-weight: 600; margin: 12px 0 2px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .hev { display: grid; grid-template-columns: 82px 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eef0f2; font-size: 15px; }
+  .hev { grid-template-columns: 82px 1fr auto !important; }
+  .hact2 { display: flex; gap: 10px; } .hact2 .link { font-size: 14px; } .hact2 .del { color: #a32d2d; }
+  .card.click, tr.click { cursor: pointer; }
   .pill-in { display: inline-block; background: #e6f1fd; color: #0054b1; border-radius: 4px; padding: 1px 8px; font-size: 14px; font-weight: 600; }
   .pill-out { display: inline-block; background: #eef0f2; color: #5b6b7a; border-radius: 4px; padding: 1px 8px; font-size: 14px; }
   .optog { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
@@ -360,9 +363,9 @@
 <div id="modal" class="modal hidden"></div>
 <div id="toast" class="hidden"></div>
 
-<script src="config.js?v=11"></script>
+<script src="config.js?v=12"></script>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.39.0/lib/msal-browser.min.js"></script>
-<script src="gate-data.js?v=11"></script>
+<script src="gate-data.js?v=12"></script>
 <script>
 const P = new URLSearchParams(location.search);
 const BOOT = {
@@ -1289,30 +1292,40 @@ function renderMEmps() {
   $$('#me_list tbody tr').forEach(function (tr) { tr.onclick = function () { const b = tr.querySelector('[data-hist]'); if (b) openEmpHist(b.dataset.hist); }; });
 }
 function openEmpHist(id, from, to) {
-  const e = (st.medata.emps || []).filter(function (x) { return x.id === id; })[0] || { name: '' };
-  if (!from) openModal('<div id="hwrap"><h2>' + esc(e.name) + '</h2><div class="empty">جارٍ التحميل…</div></div>');
+  const e = ((st.medata && st.medata.emps) || []).filter(function (x) { return x.id === id; })[0] || { name: '' };
+  if (!from && !$('#hwrap')) openModal('<div id="hwrap"><h2>' + esc(e.name) + '</h2><div class="empty">جارٍ التحميل…</div></div>');
+  if (!from && st.histRange && st.histRange.id === id) { from = st.histRange.from; to = st.histRange.to; }
   $('#modal .sheet').classList.add('wide');
   api('getEmpHistory', null, id, from || '', to || '').then(function (h) {
-    st.hist = h;
-    const T = h.totals, E = h.emp;
+    st.hist = h; st.histRange = { id: id, from: h.from, to: h.to };
+    const T = h.totals, E = h.emp, ED = !isViewer();
     $('#hwrap').innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:start;gap:8px"><div><h2 style="margin:0">' + esc(E.name) + '</h2><p class="meta" style="margin:2px 0 0">' + esc(E.no) + ' · ' + esc(E.dept) + ' · ' + (E.type === 'شركة' ? 'دوام الشركة' : esc(E.type) + ' · ورديات') + '</p></div>' +
         '<button class="btn small ghost" id="hClose">✕</button></div>' +
       '<div class="fbar" style="margin-top:10px"><label class="sub">من <input type="date" id="h_from" value="' + h.from + '"></label><label class="sub">إلى <input type="date" id="h_to" value="' + h.to + '"></label>' +
         '<button class="btn small" id="h_go">عرض</button><button class="btn small xl" id="h_xls">⬇ Excel</button></div>' +
+      (ED ? '<div style="margin:8px 0"><button class="btn small" id="h_add">+ إضافة حركة</button> <span class="sub">للتصحيح إذا الحارس نسي يسجّل أو سجّل غلط</span></div>' : '') +
       '<div class="htot"><div><b>' + T.days + '</b>أيام حضور</div><div><b>' + fm(T.present) + '</b>ساعات التواجد</div>' +
         '<div class="' + (T.late ? 'w' : '') + '"><b>' + fm(T.late) + '</b>تأخير (' + T.lateCount + ' مرة)</div><div class="' + (T.leave ? 'w' : '') + '"><b>' + fm(T.leave) + '</b>مغادرة</div><div><b>' + fm(T.work) + '</b>مغادرة عمل</div></div>' +
       '<div class="htl">' + (h.shifts.length ? h.shifts.map(function (s) {
         return '<div class="hday">' + dayName(s.day) + ' ' + s.day.split('-').reverse().join('/') + ' · ' + esc(s.shift) + (E.type !== 'شركة' ? ' (' + esc(s.win) + ')' : '') +
           ' <span class="sub">· تواجد ' + fm(s.present) + (s.open ? ' (لسا متواجد)' : '') + '</span></div>' +
+          (ED && s.events.length && s.events[s.events.length - 1].k === 'دخول' && !s.open ? '<div class="hev"><b>—</b><span style="color:#a32d2d">ما في خروج مسجّل</span></div>' : '') +
           s.events.map(function (v) {
             return '<div class="hev"><b>' + hhmm(v.t) + '</b><span>' + v.k +
               (v.r ? ' <span class="noop-b">' + esc(v.r) + (v.k === 'دخول' && !v.back && v.m ? ' ' + fm(v.m) : '') + '</span>' : '') +
-              (v.back ? ' · رجع بعد ' + fm(v.back) : '') + (v.n ? ' · ملاحظة: ' + esc(v.n) : '') + (v.by ? ' <span class="sub">· سجّلها: ' + esc(v.by) + '</span>' : '') + '</span></div>';
+              (v.back ? ' · رجع بعد ' + fm(v.back) : '') + (v.n ? ' · ملاحظة: ' + esc(v.n) : '') + (v.by ? ' <span class="sub">· سجّلها: ' + esc(v.by) + '</span>' : '') + '</span>' +
+              (ED ? '<span class="hact2"><button class="link" data-aed="' + esc(v.id) + '">تعديل</button><button class="link del" data-adel="' + esc(v.id) + '">حذف</button></span>' : '') + '</div>';
           }).join('');
       }).join('') : '<div class="empty">ما في حركات بهاي الفترة</div>') + '</div>';
     $('#hClose').onclick = closeModal;
     $('#h_go').onclick = function () { openEmpHist(id, $('#h_from').value, $('#h_to').value); };
+    if (ED) {
+      const evById = {}; h.shifts.forEach(function (s) { s.events.forEach(function (v) { evById[v.id] = v; }); });
+      $('#h_add').onclick = function () { attForm(id, null, E); };
+      $$('[data-aed]').forEach(function (b) { b.onclick = function () { attForm(id, evById[b.dataset.aed], E); }; });
+      $$('[data-adel]').forEach(function (b) { b.onclick = function () { attDel(id, evById[b.dataset.adel], E); }; });
+    }
     $('#h_xls').onclick = function () {
       const rows = [];
       h.shifts.slice().reverse().forEach(function (s) { s.events.forEach(function (v) {
@@ -1323,12 +1336,77 @@ function openEmpHist(id, from, to) {
     };
   }).catch(function (er) { if ($('#hwrap')) $('#hwrap').innerHTML = '<h2>' + esc(e.name) + '</h2><div class="msg err">' + esc(er.message) + '</div><button class="btn ghost" onclick="closeModal()">إغلاق</button>'; });
 }
+
+function toLocalInput(t) { const d = new Date(t), p = function (n) { return ('0' + n).slice(-2); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+function attForm(empId, ev, E) {
+  $('#hwrap').innerHTML = '<h2>' + (ev ? 'تعديل حركة' : 'إضافة حركة') + ' · ' + esc(E.name) + '</h2>' +
+    (ev ? '<p class="meta">الحالية: ' + ev.k + ' ' + dt(ev.t) + (ev.r ? ' (' + esc(ev.r) + ')' : '') + '</p>' : '') +
+    '<div class="grid2"><div class="field"><label>الحركة</label><select id="af_k"><option>دخول</option><option>خروج</option></select></div>' +
+    '<div class="field"><label>التاريخ والوقت</label><input type="datetime-local" id="af_t"></div></div>' +
+    '<div class="grid2"><div class="field"><label>السبب</label><select id="af_r"><option value="">بدون سبب</option><option>تأخير</option><option>مغادرة</option><option>مغادرة عمل</option></select></div>' +
+    '<div class="field"><label>ملاحظة</label><input id="af_n" autocomplete="off"></div></div>' +
+    '<div class="field"><label>سبب التعديل (إجباري)</label><input id="af_w" autocomplete="off" placeholder="الحارس نسي يسجّل الخروج"></div><div id="mErr"></div>' +
+    '<div class="row-btns"><button class="btn" id="af_ok">حفظ</button><button class="btn ghost" id="af_back">رجوع</button></div>';
+  $('#af_k').value = ev ? ev.k : 'خروج'; $('#af_t').value = toLocalInput(ev ? ev.t : nowMs()); $('#af_r').value = ev ? ev.r : ''; $('#af_n').value = ev ? ev.n : '';
+  $('#af_back').onclick = function () { openEmpHist(empId); };
+  $('#af_ok').onclick = function () {
+    const btn = this; btn.disabled = true;
+    api('saveAttend', st.pin, ev ? ev.id : '', empId, { kind: $('#af_k').value, time: $('#af_t').value, reason: $('#af_r').value, note: $('#af_n').value }, $('#af_w').value)
+      .then(function () { st.repDirty = true; toast('تم الحفظ'); openEmpHist(empId); })
+      .catch(function (e) { btn.disabled = false; $('#mErr').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; });
+  };
+}
+function attDel(empId, ev, E) {
+  $('#hwrap').innerHTML = '<h2>حذف حركة · ' + esc(E.name) + '</h2><p>' + ev.k + ' ' + dt(ev.t) + (ev.r ? ' (' + esc(ev.r) + ')' : '') + '</p>' +
+    '<div class="field"><label>سبب الحذف (إجباري)</label><input id="af_w" autocomplete="off" placeholder="حركة مكررة بالغلط"></div><div id="mErr"></div>' +
+    '<div class="row-btns"><button class="btn" id="af_ok" style="background:#a32d2d">حذف</button><button class="btn ghost" id="af_back">رجوع</button></div>';
+  $('#af_back').onclick = function () { openEmpHist(empId); };
+  $('#af_ok').onclick = function () {
+    const btn = this; btn.disabled = true;
+    api('deleteAttend', st.pin, ev.id, $('#af_w').value).then(function () { st.repDirty = true; toast('تم الحذف'); openEmpHist(empId); })
+      .catch(function (e) { btn.disabled = false; $('#mErr').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; });
+  };
+}
+function openGuest(id) {
+  openModal('<div id="gwrap"><div class="empty">جارٍ التحميل…</div></div>');
+  api('getGuest', null, id).then(function (g) {
+    const ED = !isViewer(), row = function (k, v) { return '<tr><th>' + k + '</th><td>' + v + '</td></tr>'; };
+    if (!ED) {
+      $('#gwrap').innerHTML = '<h2>' + esc(g.name) + '</h2><table class="kv2">' + row('الجهة', esc(g.company) || '—') + row('القسم', esc(g.dept)) + row('المسؤول', esc(g.host) || '—') +
+        row('سبب الزيارة', esc(g.purpose)) + row('السيارة', esc(g.plate) || '—') + row('المرافقين', g.companions) + row('الدخول', dt(g.in) + ' <span class="by">· ' + esc(g.inBy) + '</span>') +
+        row('الخروج', g.out ? dt(g.out) + ' <span class="by">· ' + esc(g.outBy) + '</span>' : 'داخل الموقع') + '</table><div class="row-btns"><button class="btn ghost" id="g_close">إغلاق</button></div>';
+      $('#g_close').onclick = closeModal; return;
+    }
+    const opts = function (arr, v) { return (arr.indexOf(v) < 0 && v ? [v].concat(arr) : arr).map(function (x) { return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); };
+    const dnames = g.depts.map(function (d) { return d.name; });
+    $('#gwrap').innerHTML = '<h2>تعديل زيارة · ' + esc(g.name) + '</h2><p class="meta">سجّل الدخول ' + esc(g.inBy) + (g.out ? ' · سجّل الخروج ' + esc(g.outBy) : ' · لسا داخل الموقع') + '</p>' +
+      '<div class="grid2"><div class="field"><label>الاسم</label><input id="gf_name"></div><div class="field"><label>الجهة</label><input id="gf_co"></div></div>' +
+      '<div class="grid2"><div class="field"><label>القسم</label><select id="gf_dept">' + opts(dnames, g.dept) + '</select></div><div class="field"><label>المسؤول</label><select id="gf_host"></select></div></div>' +
+      '<div class="grid2"><div class="field"><label>سبب الزيارة</label><select id="gf_pur">' + opts(g.purposes, g.purpose) + '</select></div><div class="field"><label>السيارة</label><input id="gf_plate"></div></div>' +
+      '<div class="grid2"><div class="field"><label>الدخول</label><input type="datetime-local" id="gf_in"></div><div class="field"><label>الخروج (فاضي = لسا داخل)</label><input type="datetime-local" id="gf_out"></div></div>' +
+      '<div class="grid2"><div class="field"><label>المرافقين</label><input id="gf_comp" inputmode="numeric"></div><div class="field"><label>سبب التعديل (إجباري)</label><input id="gf_why" placeholder="ما سجّل خروج"></div></div>' +
+      '<div id="mErr"></div><div class="row-btns"><button class="btn" id="gf_ok">حفظ</button><button class="btn ghost" id="gf_cancel">إغلاق</button></div>';
+    $('#gf_name').value = g.name; $('#gf_co').value = g.company; $('#gf_plate').value = g.plate; $('#gf_comp').value = g.companions;
+    $('#gf_in').value = toLocalInput(g.in); $('#gf_out').value = g.out ? toLocalInput(g.out) : '';
+    const hosts = function () { const d = g.depts.filter(function (x) { return x.name === $('#gf_dept').value; })[0], hs = d ? d.hosts : []; $('#gf_host').innerHTML = '<option value="">—</option>' + opts(hs, $('#gf_dept').value === g.dept ? g.host : (hs.length === 1 ? hs[0] : '')); };
+    $('#gf_dept').onchange = hosts; hosts();
+    $('#gf_cancel').onclick = closeModal;
+    $('#gf_ok').onclick = function () {
+      const btn = this; btn.disabled = true;
+      api('updateGuest', st.pin, g.id, { name: $('#gf_name').value, company: $('#gf_co').value, dept: $('#gf_dept').value, host: $('#gf_host').value, purpose: $('#gf_pur').value,
+        plate: $('#gf_plate').value, companions: $('#gf_comp').value, in: $('#gf_in').value, out: $('#gf_out').value }, $('#gf_why').value).then(function (r) {
+        toast(r.changed ? 'تم حفظ التعديل' : 'لا يوجد تغيير'); if (r.changed) st.repDirty = true; closeModal();
+      }).catch(function (e) { btn.disabled = false; $('#mErr').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; });
+    };
+  }).catch(function (e) { closeModal(); handleErr(e); });
+}
 function dayName(k) { return ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][new Date(k + 'T12:00:00').getDay()]; }
 
-const REP_SEC = { guests: 'guest', attday: 'emp', attmonth: 'emp' };
+const REP_SEC = { guests: 'guest', gsum: 'guest', gfreq: 'guest', glong: 'guest', gpeak: 'guest',
+  attday: 'emp', attmonth: 'emp', attpay: 'emp', absence: 'emp', latefreq: 'emp', workleave: 'emp', attdept: 'emp', attaudit: 'emp', attedits: 'emp|guest' };
 function fillReports(sec) {
   if (!st.repList || !$('#r_type')) return;
-  $('#r_type').innerHTML = st.repList.filter(function (r) { return (REP_SEC[r.id] || 'veh') === sec; })
+  $('#r_type').innerHTML = st.repList.filter(function (r) { return (REP_SEC[r.id] || 'veh').split('|').indexOf(sec) >= 0; })
     .map(function (r) { return '<option value="' + r.id + '">' + esc(r.name) + '</option>'; }).join('');
 }
 function placeReports(sec) {
@@ -1355,14 +1433,15 @@ function renderMGuests() {
   $('#mg_kpis').innerHTML = kpiHtml([[d.inside.length, 'داخل الموقع'], [d.todayCount, 'زاروا اليوم'], [topD ? byD[topD] : 0, topD ? 'أكثر قسم: ' + topD : 'أكثر قسم'], [late, 'بعد نهاية الدوام', late > 0]]);
   $('#mg_cnt').textContent = d.inside.length;
   $('#mg_in').innerHTML = d.inside.length ? d.inside.map(function (x) {
-    return '<div class="card' + (x.late ? ' latecard' : '') + '"><div class="info"><b>' + esc(x.name) + (x.company ? ' · <span class="sub">' + esc(x.company) + '</span>' : '') + '</b>' +
+    return '<div class="card click' + (x.late ? ' latecard' : '') + '" data-gopen="' + esc(x.id) + '"><div class="info"><b>' + esc(x.name) + (x.company ? ' · <span class="sub">' + esc(x.company) + '</span>' : '') + '</b>' +
       '<span class="sub">' + esc(x.dept) + (x.host ? ' · ' + esc(x.host) : '') + ' · ' + esc(x.purpose) + (x.companions ? ' · مرافقين ' + x.companions : '') + '</span>' +
       '<span class="elapsed">دخل ' + hhmm(x.in) + ' · ' + elapsed(x.in) + (x.plate ? ' · <span dir="ltr">' + esc(x.plate) + '</span>' : '') + (x.late ? ' · <span class="noop-b">بعد نهاية الدوام</span>' : '') + '</span></div></div>';
   }).join('') : '<div class="empty">لا يوجد زوار داخل الموقع</div>';
   $('#mg_today').innerHTML = d.today.length ? '<table class="t"><thead><tr><th>الزائر</th><th>القسم</th><th>السبب</th><th>دخول</th><th>خروج</th></tr></thead><tbody>' + d.today.map(function (g) {
-    return '<tr><td>' + esc(g.name) + (g.company ? '<div class="sub">' + esc(g.company) + '</div>' : '') + '</td><td>' + esc(g.dept) + (g.host ? '<div class="sub">' + esc(g.host) + '</div>' : '') + '</td><td>' + esc(g.purpose) + '</td>' +
+    return '<tr class="click" data-gopen="' + esc(g.id) + '"><td>' + esc(g.name) + (g.company ? '<div class="sub">' + esc(g.company) + '</div>' : '') + '</td><td>' + esc(g.dept) + (g.host ? '<div class="sub">' + esc(g.host) + '</div>' : '') + '</td><td>' + esc(g.purpose) + '</td>' +
       '<td>' + hhmm(g.in) + '</td><td>' + (g.out ? hhmm(g.out) : '<span class="pill-in">داخل</span>') + '</td></tr>';
   }).join('') + '</tbody></table>' : '<div class="empty">ما في زوار اليوم</div>';
+  $$('#mGuest [data-gopen]').forEach(function (el) { el.onclick = function () { openGuest(el.dataset.gopen); }; });
 }
 
 function renderManager() {
@@ -1443,7 +1522,7 @@ function repTable(r, chart) {
     (r.rows.length ? '<div class="tscroll"><table class="t rt"><tr>' + r.columns.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>' +
       r.rows.map(function (row, i) {
         return '<tr' + (r.ids ? ' class="click" data-v="' + esc(r.ids[i]) + '"' : '') + '>' + row.map(function (c, j) {
-          return '<td' + (typeof c === 'number' ? ' class="n"' : '') + '>' + (j === 0 && r.ids ? '<span class="pl">' + esc(c) + '</span>' : esc(c)) + '</td>';
+          return '<td' + (typeof c === 'number' ? ' class="n"' : '') + '>' + (j === 0 && r.ids && !r.idKind ? '<span class="pl">' + esc(c) + '</span>' : esc(c)) + '</td>';
         }).join('') + '</tr>';
       }).join('') +
       (r.totals ? '<tr class="rep-total">' + (r.totals.length === 1 ? '<td colspan="' + r.columns.length + '">' + esc(r.totals[0]) + '</td>'
@@ -1728,8 +1807,10 @@ function runReport() {
           (v ? '<text x="' + (19 + h * 24) + '" y="' + (120 - bh) + '" font-size="10" text-anchor="middle">' + v + '</text>' : '');
       }).join('') + '</svg>';
     }
-    $('#r_out').innerHTML = (r.ids && r.ids.length ? '<p class="sub">' + (isViewer() ? 'اكبس على أي سطر لعرض تفاصيل الزيارة' : 'اكبس على أي سطر لفتح الزيارة وتعديلها') + '</p>' : '') + repTable(r, chart);
-    $$('#r_out [data-v]').forEach(function (el) { el.onclick = function () { openVisit(el.dataset.v); }; });
+    const what = r.idKind === 'emp' ? 'حركات الموظف' : r.idKind === 'guest' ? 'الزيارة' : 'الزيارة';
+    $('#r_out').innerHTML = (r.ids && r.ids.length ? '<p class="sub">' + (isViewer() ? 'اكبس على أي سطر لعرض ' + what : 'اكبس على أي سطر لفتح ' + what + ' وتعديلها') + '</p>' : '') + repTable(r, chart);
+    $$('#r_out [data-v]').forEach(function (el) { el.onclick = function () {
+      if (r.idKind === 'emp') openEmpHist(el.dataset.v); else if (r.idKind === 'guest') openGuest(el.dataset.v); else openVisit(el.dataset.v); }; });
   }).catch(function (e) { $('#r_out').innerHTML = ''; handleErr(e); }).then(function () { st.busy = false; });
 }
 
@@ -1742,7 +1823,7 @@ function openModal(html) {
 }
 function closeModal() {
   st.modalOpen = false;
-  if (st.repDirty) { st.repDirty = false; if (st.mTab === 'reports' && st.report && st.repSec === 'veh') setTimeout(runReport, 50); }
+  if (st.repDirty) { st.repDirty = false; if (st.mTab === 'reports' && st.report) setTimeout(runReport, 50); if (st.msec === 'emp' || st.msec === 'guest') setTimeout(refresh, 80); }
   $('#modal').classList.add('hidden');
   $('#modal').innerHTML = '';
 }

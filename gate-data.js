@@ -67,7 +67,8 @@
     ['تنبيه توقف التابلت (دقيقة)', '60'], ['بداية الدوام', '7:30 ص'], ['نهاية الدوام', '4:30 م'],
     ['إيقاف التسجيل من', '11:55 م'], ['إيقاف التسجيل إلى', '12:05 ص'],
     ['وردية الأمن الليلية من', '4:00 م'], ['وردية الأمن الليلية إلى', '7:00 ص'],
-    ['وردية الصيانة الليلية من', '4:00 م'], ['وردية الصيانة الليلية إلى', '8:00 ص']
+    ['وردية الصيانة الليلية من', '4:00 م'], ['وردية الصيانة الليلية إلى', '8:00 ص'],
+    ['أيام العطلة الأسبوعية', 'الجمعة، السبت'], ['الزيارة الطويلة (ساعة)', '4']
   ];
   const NOOP_REASONS = ['البضاعة غير جاهزة', 'نقص بالأوراق أو المستندات', 'رفض استلام: بضاعة تالفة أو مخالفة', 'حرارة غير مطابقة', 'موعد خاطئ أو هنجر خاطئ', 'طلب العميل', 'أخرى'];
   const GUEST_PURPOSES = ['زائر', 'اجتماع', 'صيانة', 'توريد', 'مقابلة عمل', 'أخرى'];
@@ -941,8 +942,14 @@
     { id: 'ramps', name: 'إشغال الرمبات' }, { id: 'customers', name: 'الحركة حسب العميل' }, { id: 'rooms', name: 'الكميات حسب الغرفة' },
     { id: 'transfers', name: 'النقل الداخلي' }, { id: 'peak', name: 'أوقات الذروة' }, { id: 'audit', name: 'التدقيق: حالات تحتاج مراجعة' },
     { id: 'edits', name: 'سجل تعديلات مدير الأمن' }, { id: 'noop', name: 'الزيارات بدون عملية' }, { id: 'guests', name: 'سجل الزوار' },
-    { id: 'attday', name: 'كشف الدوام اليومي' }, { id: 'attmonth', name: 'ملخص دوام الموظفين للفترة' }
+    { id: 'attday', name: 'كشف الدوام اليومي' }, { id: 'attmonth', name: 'ملخص دوام الموظفين للفترة' },
+    { id: 'attpay', name: 'كشف الشهر للرواتب' }, { id: 'absence', name: 'الغياب' }, { id: 'latefreq', name: 'التأخير المتكرر' },
+    { id: 'workleave', name: 'مغادرات العمل' }, { id: 'attdept', name: 'الحضور حسب القسم' }, { id: 'attaudit', name: 'حالات بدها مراجعة (الدوام)' },
+    { id: 'gsum', name: 'ملخص الزوار حسب القسم والمسؤول' }, { id: 'gfreq', name: 'الجهات المتكررة' }, { id: 'glong', name: 'زيارات طويلة أو بدون خروج' },
+    { id: 'gpeak', name: 'أوقات الذروة للزوار' }, { id: 'attedits', name: 'سجل تعديلات الدوام والزوار' }
   ];
+  const NONVEH = { guests: 1, attday: 1, attmonth: 1, attpay: 1, absence: 1, latefreq: 1, workleave: 1, attdept: 1, attaudit: 1, gsum: 1, gfreq: 1, glong: 1, gpeak: 1, attedits: 1 };
+  const EDIT_LOG = ['تعديل حركة موظف', 'إضافة حركة موظف', 'حذف حركة موظف', 'تعديل زائر'];
   async function getReportList() { need(['manager', 'viewer']); return REPORTS; }
 
   function qtyText(o) { const k = Object.keys(o).filter(function (u) { return o[u]; }); return k.length ? k.map(function (u) { return o[u] + ' ' + u; }).join('، ') : '—'; }
@@ -958,8 +965,9 @@
     const T = await thresholds();
     const a = iso(dayStart(from)), b = iso(dayStart(to) + 86400000);
     const rng = function (n) { return F(n) + ' ge ' + q(a) + ' and ' + F(n) + ' lt ' + q(b); };
-    const res = await Promise.all([items('visits', rng('Arrival')), items('stops', rng('Park')), items('lines', rng('Time')),
-      type === 'edits' ? items('log', rng('Time')) : Promise.resolve([])]);
+    const VEH = !NONVEH[type];
+    const res = await Promise.all([VEH ? items('visits', rng('Arrival')) : [], VEH ? items('stops', rng('Park')) : [], VEH ? items('lines', rng('Time')) : [],
+      type === 'edits' || type === 'attedits' ? items('log', rng('Time')) : Promise.resolve([])]);
     const visits = res[0], stops = res[1], lines = res[2];
     const vById = {}; visits.forEach(function (v) { vById[v.id] = v; });
     const sByV = groupBy(stops, 'VisitId'), lByS = groupBy(lines, 'StopId');
@@ -1119,7 +1127,9 @@
         const gs = (await safeItems('guests', rng('In'))).filter(function (g) { return !cq || (String(g.Title) + ' ' + g.Company + ' ' + g.Dept + ' ' + g.Host).indexOf(cq) >= 0; })
           .sort(function (x, y) { return ms(x.In) - ms(y.In); });
         const byD = {};
+        out.idKind = 'guest';
         gs.forEach(function (g) {
+          (out.ids = out.ids || []).push(String(g.id));
           out.rows.push([g.Title, g.Company || '', g.Dept || '', g.Host || '', g.Purpose || '', g.Plate || '', Number(g.Companions || 0), dDate(g.In), tAm(g.In),
             g.Out ? dDate(g.Out) : 'داخل الموقع', g.Out ? tAm(g.Out) : '', g.Out ? fmtMins(minsBetween(ms(g.In), ms(g.Out))) : '—']);
           add(byD, g.Dept || '—', 1);
@@ -1158,13 +1168,169 @@
         out.note = (out.note ? out.note + '  |  ' : '') + 'المغادرة والتأخير على حساب الموظف، ومغادرة العمل لمهمة شغل.';
         break;
       }
+      case 'attpay': case 'absence': case 'latefreq': case 'workleave': case 'attdept': case 'attaudit': {
+        const A = await attendSummaries(from, to), off = await offDays();
+        const flt = function (e) { return !cq || (e.name + ' ' + e.no + ' ' + e.dept).indexOf(cq) >= 0; };
+        const today = localDay(Date.now()), days = [];
+        for (let d = from; d <= to && days.length < 400; d = addDay(d, 1)) days.push(d);
+        const byE = {}; A.rows.forEach(function (r) { (byE[r.emp.id] = byE[r.emp.id] || []).push(r); });
+        const st = function (e, d) {
+          const rs = (byE[e.id] || []).filter(function (r) { return r.day === d; });
+          if (rs.length) return { k: rs.some(function (r) { return r['تأخير']; }) ? 'ت' : '✓', rs: rs };
+          if (d > today || (e.since && d < e.since)) return { k: '' };
+          if (off.isOff(d)) return { k: 'ع' };
+          if (e.type !== 'شركة' && (byE[e.id] || []).some(function (r) { return r.day === addDay(d, -1) && r.shift === 'ليلي'; })) return { k: 'ع', why: 'بعد وردية ليلية' };
+          if (d === today && Date.now() < dayStart(d) + (await_C(A)).start * 60000) return { k: '' };
+          return { k: '✗' };
+        };
+        const emps = A.emps.filter(flt);
+        if (type === 'attpay') {
+          if (days.length > 31) throw new Error('كشف الرواتب لشهر واحد بالكثير. اختار فترة 31 يوم أو أقل.');
+          out.columns = ['الموظف', 'الرقم', 'القسم'].concat(days.map(function (d) { return d.slice(8) + '/' + d.slice(5, 7); }), ['حضور', 'غياب', 'عطل', 'مرات التأخير', 'التأخير', 'المغادرة', 'مغادرة العمل', 'ساعات التواجد']);
+          emps.forEach(function (e) {
+            let pr = 0, ab = 0, of = 0, nl = 0, l = 0, m = 0, w = 0, p = 0;
+            const cells = days.map(function (d) { const x = st(e, d); if (x.k === '✓' || x.k === 'ت') pr++; if (x.k === '✗') ab++; if (x.k === 'ع') of++; if (x.k === 'ت') nl++; return x.k; });
+            (byE[e.id] || []).forEach(function (r) { l += r['تأخير']; m += r['مغادرة']; w += r['مغادرة عمل']; p += r.present; });
+            out.rows.push([e.name, e.no, e.dept].concat(cells, [pr, ab, of, nl, fmtMins(l), fmtMins(m), fmtMins(w), fmtMins(p)]));
+          });
+          out.totals = ['المجموع: ' + emps.length + ' موظف'];
+          out.note = '✓ حضر · ت حضر متأخر · ✗ غاب · ع عطلة (' + off.label + '، العطل الرسمية، أو اليوم اللي بعد وردية ليلية للأمن والصيانة).';
+          out.wide = true;
+        } else if (type === 'absence') {
+          out.columns = ['الموظف', 'الرقم', 'القسم', 'نوع الدوام', 'أيام الغياب', 'التواريخ'];
+          emps.forEach(function (e) {
+            const ab = days.filter(function (d) { return st(e, d).k === '✗'; });
+            if (ab.length) { out.rows.push([e.name, e.no, e.dept, e.type, ab.length, ab.map(function (d) { return d.slice(8) + '/' + d.slice(5, 7); }).join('، ')]); (out.ids = out.ids || []).push(e.id); }
+          });
+          const ordA = out.rows.map(function (r, i) { return i; }).sort(function (a, b) { return out.rows[b][4] - out.rows[a][4]; });
+          out.rows = ordA.map(function (i) { return out.rows[i]; }); if (out.ids) out.ids = ordA.map(function (i) { return out.ids[i]; });
+          out.totals = ['المجموع: ' + out.rows.length + ' موظف غاب · ' + out.rows.reduce(function (a, r) { return a + r[4]; }, 0) + ' يوم غياب'];
+          out.note = 'الغياب = يوم دوام ما في فيه أي دخول. ما بينحسب: ' + off.label + '، العطل الرسمية، اليوم اللي بعد وردية ليلية، والأيام قبل إضافة الموظف.';
+          out.idKind = 'emp';
+        } else if (type === 'latefreq') {
+          out.columns = ['الموظف', 'الرقم', 'القسم', 'مرات التأخير', 'مجموع التأخير', 'متوسط التأخير', 'أطول تأخير', 'الأيام'];
+          emps.forEach(function (e) {
+            const ls = (byE[e.id] || []).filter(function (r) { return r['تأخير']; });
+            if (!ls.length) return;
+            const sum = ls.reduce(function (a, r) { return a + r['تأخير']; }, 0), mx = Math.max.apply(null, ls.map(function (r) { return r['تأخير']; }));
+            out.rows.push([e.name, e.no, e.dept, ls.length, fmtMins(sum), fmtMins(Math.round(sum / ls.length)), fmtMins(mx), ls.map(function (r) { return r.day.slice(8) + '/' + r.day.slice(5, 7); }).join('، '), sum]);
+            (out.ids = out.ids || []).push(e.id);
+          });
+          const ord = out.rows.map(function (r, i) { return i; }).sort(function (a, b) { return (out.rows[b][3] - out.rows[a][3]) || (out.rows[b][8] - out.rows[a][8]); });
+          out.rows = ord.map(function (i) { return out.rows[i].slice(0, 8); }); out.ids = out.ids ? ord.map(function (i) { return out.ids[i]; }) : null;
+          out.totals = ['المجموع: ' + out.rows.length + ' موظف تأخر'];
+          out.idKind = 'emp';
+        } else if (type === 'workleave') {
+          out.columns = ['اليوم', 'الموظف', 'القسم', 'خرج', 'رجع', 'المدة', 'ملاحظة'];
+          let tot = 0;
+          emps.forEach(function (e) { (byE[e.id] || []).forEach(function (r) {
+            r.recs.forEach(function (x, i) {
+              if (x.Kind !== 'خروج' || x.Reason !== 'مغادرة عمل') return;
+              const nx = r.recs[i + 1], t = ms(x.Time), b = nx && nx.Kind === 'دخول' ? ms(nx.Time) : 0;
+              const mins = b ? minsBetween(t, b) : 0; tot += mins;
+              out.rows.push([r.day.split('-').reverse().join('/'), e.name, e.dept, t12(t), b ? t12(b) : 'ما رجع', b ? fmtMins(mins) : '—', String(x.Note || '')]);
+              (out.ids = out.ids || []).push(e.id);
+            });
+          }); });
+          out.totals = ['المجموع: ' + out.rows.length + ' مغادرة · ' + fmtMins(tot)];
+          out.idKind = 'emp';
+        } else if (type === 'attdept') {
+          out.columns = ['القسم', 'الموظفين', 'أيام الدوام المطلوبة', 'أيام الحضور', 'أيام الغياب', 'نسبة الحضور', 'مرات التأخير', 'مجموع التأخير', 'مغادرة', 'مغادرة عمل'];
+          const g = {};
+          emps.forEach(function (e) {
+            const o = g[e.dept || '—'] = g[e.dept || '—'] || { n: 0, req: 0, pr: 0, ab: 0, nl: 0, l: 0, m: 0, w: 0 };
+            o.n++;
+            days.forEach(function (d) { const k = st(e, d).k; if (k === '✓' || k === 'ت') { o.pr++; o.req++; } if (k === '✗') { o.ab++; o.req++; } });
+            (byE[e.id] || []).forEach(function (r) { if (r['تأخير']) o.nl++; o.l += r['تأخير']; o.m += r['مغادرة']; o.w += r['مغادرة عمل']; });
+          });
+          Object.keys(g).sort(function (a, b) { return a.localeCompare(b, 'ar'); }).forEach(function (k) { const o = g[k];
+            out.rows.push([k, o.n, o.req, o.pr, o.ab, o.req ? Math.round(o.pr / o.req * 100) + '%' : '—', o.nl, fmtMins(o.l), fmtMins(o.m), fmtMins(o.w)]); });
+          out.totals = ['المجموع: ' + emps.length + ' موظف'];
+        } else {
+          out.columns = ['اليوم', 'الموظف', 'القسم', 'الوردية', 'المشكلة'];
+          const nowT = Date.now(), C = await_C(A);
+          emps.forEach(function (e) { (byE[e.id] || []).forEach(function (r) {
+            const is = [], w = shiftWin(e.type, { shift: r.shift, day: r.day }, C);
+            for (let i = 1; i < r.recs.length; i++) if (r.recs[i].Kind === r.recs[i - 1].Kind) is.push(r.recs[i].Kind + ' مكرر الساعة ' + t12(ms(r.recs[i].Time)));
+            if (r.recs[0].Kind === 'خروج') is.push('خروج بدون دخول قبله');
+            if (r.open && nowT > w.end + 2 * 3600000) is.push('ما سجّل خروج (انتهت الوردية ' + t12(w.end) + ')');
+            if (r.present > 16 * 60) is.push('تواجد ' + fmtMins(r.present) + ' بوردية وحدة');
+            is.forEach(function (x) { out.rows.push([r.day.split('-').reverse().join('/'), e.name, e.dept, r.shift, x]); (out.ids = out.ids || []).push(e.id); });
+          }); });
+          out.totals = ['المجموع: ' + out.rows.length + ' حالة'];
+          out.note = 'اكبس على السطر لفتح حركات الموظف وتصحيحها.';
+          out.idKind = 'emp';
+        }
+        break;
+      }
+      case 'gsum': case 'gfreq': case 'glong': case 'gpeak': {
+        const T2 = await thresholds(), s2 = await settings(), longH = num(s2['الزيارة الطويلة (ساعة)'], 4);
+        const gs = (await safeItems('guests', rng('In'))).filter(function (g) { return !cq || (String(g.Title) + ' ' + g.Company + ' ' + g.Dept + ' ' + g.Host).indexOf(cq) >= 0; });
+        const dur = function (g) { return g.Out ? minsBetween(ms(g.In), ms(g.Out)) : null; };
+        const avgD = function (arr) { const d = arr.map(dur).filter(function (x) { return x != null; }); return d.length ? fmtMins(Math.round(d.reduce(function (a, b) { return a + b; }, 0) / d.length)) : '—'; };
+        if (type === 'gsum') {
+          out.columns = ['القسم', 'المسؤول', 'عدد الزيارات', 'المرافقين', 'أكثر سبب', 'متوسط المدة'];
+          const g = {};
+          gs.forEach(function (x) { const k = (x.Dept || '—') + '|' + (x.Host || '—'); (g[k] = g[k] || []).push(x); });
+          Object.keys(g).sort(function (a, b) { return g[b].length - g[a].length; }).forEach(function (k) {
+            const arr = g[k], pc = {}; arr.forEach(function (x) { add(pc, x.Purpose || '—', 1); });
+            const top = Object.keys(pc).sort(function (a, b) { return pc[b] - pc[a]; })[0];
+            out.rows.push([k.split('|')[0], k.split('|')[1], arr.length, arr.reduce(function (a, x) { return a + Number(x.Companions || 0); }, 0), top + ' (' + pc[top] + ')', avgD(arr)]);
+          });
+          out.totals = ['المجموع: ' + gs.length + ' زيارة'];
+        } else if (type === 'gfreq') {
+          out.columns = ['الجهة / الشركة', 'عدد الزيارات', 'عدد الزوار المختلفين', 'الأقسام', 'متوسط المدة', 'آخر زيارة'];
+          const g = {};
+          gs.forEach(function (x) { const k = String(x.Company || '').trim() || '(بدون جهة)'; (g[k] = g[k] || []).push(x); });
+          Object.keys(g).sort(function (a, b) { return g[b].length - g[a].length; }).forEach(function (k) {
+            const arr = g[k], nm = {}, dp = {}; arr.forEach(function (x) { nm[String(x.Title).trim()] = 1; dp[x.Dept || '—'] = 1; });
+            const last = Math.max.apply(null, arr.map(function (x) { return ms(x.In); }));
+            out.rows.push([k, arr.length, Object.keys(nm).length, Object.keys(dp).join('، '), avgD(arr), dDate(last)]);
+          });
+          out.totals = ['المجموع: ' + Object.keys(g).length + ' جهة · ' + gs.length + ' زيارة'];
+        } else if (type === 'glong') {
+          out.columns = ['الزائر', 'الجهة', 'القسم', 'المسؤول', 'الدخول', 'الخروج', 'المدة', 'المشكلة'];
+          const nowT = Date.now();
+          gs.sort(function (a, b) { return ms(a.In) - ms(b.In); }).forEach(function (x) {
+            const tin = ms(x.In), endT = dayStart(dayKey(tin)) + T2.end * 60000, d = x.Out ? minsBetween(tin, ms(x.Out)) : minsBetween(tin, nowT), is = [];
+            if (!x.Out && dayKey(tin) < localDay(nowT)) is.push('ما سجّل خروج');
+            else if (!x.Out && nowT > endT) is.push('لسا داخل بعد نهاية الدوام');
+            if (d > longH * 60) is.push('أطول من ' + longH + ' ساعات');
+            if (x.Out && ms(x.Out) > endT) is.push('طلع بعد نهاية الدوام');
+            if (!is.length) return;
+            out.rows.push([String(x.Title), x.Company || '', x.Dept || '', x.Host || '', dm(tin), x.Out ? dm(x.Out) : 'داخل الموقع', fmtMins(d), is.join(' · ')]);
+            (out.ids = out.ids || []).push(String(x.id));
+          });
+          out.totals = ['المجموع: ' + out.rows.length + ' حالة'];
+          out.note = 'الزيارة الطويلة = أكثر من ' + longH + ' ساعات (بتتغير من الإعدادات). اكبس على السطر لتصحيح الخروج.';
+          out.idKind = 'guest';
+        } else {
+          out.columns = ['الساعة', 'عدد الزوار', 'المتوسط اليومي'];
+          const hrs = [], days = {}, wd = [0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < 24; i++) hrs.push(0);
+          gs.forEach(function (x) { const d = new Date(ms(x.In)); hrs[d.getHours()]++; days[dayKey(d)] = 1; wd[d.getDay()]++; });
+          const nd = Math.max(1, Object.keys(days).length);
+          hrs.forEach(function (n, h) { if (n) out.rows.push([m12(h * 60) + ' – ' + m12(h * 60 + 59), n, (n / nd).toFixed(1)]); });
+          out.chart = hrs;
+          const WD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+          out.note = 'حسب اليوم: ' + WD.map(function (n, i) { return wd[i] ? n + ' ' + wd[i] : ''; }).filter(Boolean).join(' · ') + '  |  أيام فيها زوار: ' + Object.keys(days).length;
+          out.totals = ['المجموع: ' + gs.length + ' زائر'];
+        }
+        break;
+      }
+      case 'attedits':
+        out.columns = ['الوقت', 'المستخدم', 'العملية', 'التفاصيل'];
+        res[3].filter(function (r) { return EDIT_LOG.indexOf(String(r.Title)) >= 0 && (!cq || String(r.Details).indexOf(cq) >= 0); })
+          .sort(function (x, y) { return ms(y.Time) - ms(x.Time); })
+          .forEach(function (r) { out.rows.push([dm(r.Time), r.By, r.Title, r.Details]); });
+        out.totals = ['المجموع: ' + out.rows.length + ' تعديل'];
+        break;
     }
     out.rows = out.rows.map(function (row) { return row.map(function (c) { return c == null ? '' : String(c); }); });
     if (out.totals) out.totals = out.totals.map(String);
     out.range = from.split('-').reverse().join('/') + ' – ' + to.split('-').reverse().join('/');
     out.filters = (hf ? hName(hf) : 'كل الهناجر') + (cq ? ' · العميل: ' + cq : '');
     out.printed = dm(Date.now());
-    out.meta = reportMeta(from, to, hf, cq, null, { guests: 'guest', attday: 'emp', attmonth: 'emp' }[type]);
+    out.meta = reportMeta(from, to, hf, cq, null, NONVEH[type] ? (/^g/.test(type) ? 'guest' : 'emp') : '');
     return out;
   }
 
@@ -1176,7 +1342,7 @@
     const res = await Promise.all([items('guests', F('Status') + " eq 'IN'"), items('guests', F('In') + ' ge ' + q(iso(todayStart()))), options(), thresholds()]);
     const T = res[3], endT = todayStart() + T.end * 60000;
     return { now: Date.now(), depts: res[2].depts, purposes: res[2].guestPurposes, todayCount: res[1].length,
-      today: res[1].map(function (g) { return { name: String(g.Title), company: String(g.Company || ''), dept: String(g.Dept || ''), host: String(g.Host || ''), purpose: String(g.Purpose || ''), in: ms(g.In), out: g.Out ? ms(g.Out) : 0 }; })
+      today: res[1].map(function (g) { return { id: String(g.id), name: String(g.Title), company: String(g.Company || ''), dept: String(g.Dept || ''), host: String(g.Host || ''), purpose: String(g.Purpose || ''), in: ms(g.In), out: g.Out ? ms(g.Out) : 0 }; })
         .sort(function (a, b) { return b.in - a.in; }),
       inside: res[0].map(function (g) {
         return { id: String(g.id), name: String(g.Title), company: String(g.Company || ''), dept: String(g.Dept || ''), host: String(g.Host || ''),
@@ -1236,7 +1402,7 @@
   }
   function empRow(e) {
     return { id: String(e.id), name: String(e.Title || ''), no: String(e.EmpNo || ''), dept: String(e.Dept || ''),
-      type: SHIFT_TYPES.indexOf(String(e.ShiftType || '').trim()) >= 0 ? String(e.ShiftType).trim() : 'شركة' };
+      type: SHIFT_TYPES.indexOf(String(e.ShiftType || '').trim()) >= 0 ? String(e.ShiftType).trim() : 'شركة', since: e.Created ? dayKey(e.Created) : '' };
   }
   async function activeEmps() {
     return (await safeItems('emps')).filter(function (e) { return String(e.Active || 'نعم').trim() !== 'لا'; }).map(empRow)
@@ -1284,7 +1450,7 @@
       return { day: sm.day, shift: sm.shift, win: shiftWin(e.type, { shift: sm.shift, day: sm.day }, C).label, present: sm.present, open: sm.open,
         late: sm['تأخير'], leave: sm['مغادرة'], work: sm['مغادرة عمل'],
         events: rs.map(function (r) {
-          const t = ms(r.Time), ev = { k: String(r.Kind), t: t, r: String(r.Reason || ''), m: Number(r.Mins || 0), n: String(r.Note || ''), by: String(r.By || ''), back: 0 };
+          const t = ms(r.Time), ev = { id: String(r.id), k: String(r.Kind), t: t, r: String(r.Reason || ''), m: Number(r.Mins || 0), n: String(r.Note || ''), by: String(r.By || ''), back: 0 };
           if (r.Kind === 'دخول' && lastOut) { ev.back = minsBetween(lastOut, t); }
           lastOut = r.Kind === 'خروج' ? t : null;
           return ev;
@@ -1292,6 +1458,90 @@
     });
     return { emp: e, from: fromKey, to: toKey, shifts: shifts,
       totals: { days: Object.keys(tot.days).length, present: tot.present, late: tot['تأخير'], lateCount: tot.lateCount, leave: tot['مغادرة'], work: tot['مغادرة عمل'] } };
+  }
+
+  function parseLocal(v) {
+    const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+    if (!m) throw new Error('اكتب التاريخ والوقت.');
+    const t = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime();
+    if (t > Date.now() + 5 * 60000) throw new Error('الوقت بالمستقبل.');
+    return t;
+  }
+  function attFields(e, kind, t, reason, note, C, lastIn) {
+    const sh = kind === 'خروج' && lastIn ? { shift: String(lastIn.Shift), day: String(lastIn.ShiftDay) } : shiftOf(e.type, t, C), w = shiftWin(e.type, sh, C);
+    let mins = 0;
+    if (reason === 'تأخير' && kind === 'دخول') mins = minsBetween(w.start, t);
+    else if (reason && kind === 'خروج') mins = minsBetween(t, Math.max(t, w.end));
+    return { Kind: kind, Time: iso(t), ShiftDay: sh.day, Shift: sh.shift, Reason: reason, Mins: mins, Note: note };
+  }
+  function cleanAtt(d) {
+    const kind = d.kind === 'خروج' ? 'خروج' : d.kind === 'دخول' ? 'دخول' : '';
+    if (!kind) throw new Error('اختار نوع الحركة.');
+    const reason = ATT_REASONS.indexOf(d.reason) >= 0 ? d.reason : '';
+    return { kind: kind, reason: reason, note: txt(d.note, 120) };
+  }
+  function needWhy(why) { why = txt(why, 120); if (!why) throw new Error('اكتب سبب التعديل.'); return why; }
+  async function saveAttend(_, recId, empId, d, why) {
+    need(['manager']);
+    why = needWhy(why); d = d || {};
+    const C = await shiftCfg(), c = cleanAtt(d), t = parseLocal(d.time);
+    let e, old = null;
+    if (recId) { old = await item('attend', recId); if (!old) throw new Error('الحركة غير موجودة.'); empId = old.EmpId; }
+    const e0 = await item('emps', empId); if (!e0) throw new Error('الموظف غير موجود.'); e = empRow(e0);
+    let lastIn = null;
+    if (c.kind === 'خروج') {
+      const near = (await items('attend', F('EmpId') + ' eq ' + e.id + ' and ' + F('Time') + ' ge ' + q(iso(t - 20 * 3600000)) + ' and ' + F('Time') + ' le ' + q(iso(t))))
+        .filter(function (r) { return !old || r.id !== old.id; }).sort(function (a, b) { return ms(a.Time) - ms(b.Time); });
+      const lr = near[near.length - 1]; if (lr && lr.Kind === 'دخول') lastIn = lr;
+    }
+    const f = attFields(e, c.kind, t, c.reason, c.note, C, lastIn);
+    if (old) {
+      await update('attend', old.id, f);
+      await log('تعديل حركة موظف', e.name + ' · كانت ' + old.Kind + ' ' + dm(old.Time) + (old.Reason ? ' (' + old.Reason + ')' : '') + ' ← صارت ' + c.kind + ' ' + dm(t) + (c.reason ? ' (' + c.reason + ')' : '') + ' · السبب: ' + why);
+    } else {
+      await create('attend', Object.assign({ Title: e.name, EmpId: Number(e.id), EmpNo: e.no, Dept: e.dept, By: user.email }, f));
+      await log('إضافة حركة موظف', e.name + ' · ' + c.kind + ' ' + dm(t) + (c.reason ? ' (' + c.reason + ')' : '') + ' · السبب: ' + why);
+    }
+    return { ok: true, day: f.ShiftDay };
+  }
+  async function deleteAttend(_, recId, why) {
+    need(['manager']);
+    why = needWhy(why);
+    const old = await item('attend', recId); if (!old) throw new Error('الحركة غير موجودة.');
+    await remove('attend', old.id);
+    await log('حذف حركة موظف', String(old.Title) + ' · ' + old.Kind + ' ' + dm(old.Time) + (old.Reason ? ' (' + old.Reason + ')' : '') + ' · السبب: ' + why);
+    return { ok: true };
+  }
+  async function getGuest(_, id) {
+    need(['manager', 'viewer']);
+    const g = await item('guests', id); if (!g) throw new Error('الزيارة غير موجودة.');
+    const o = await options();
+    return { id: String(g.id), name: String(g.Title), company: String(g.Company || ''), dept: String(g.Dept || ''), host: String(g.Host || ''), purpose: String(g.Purpose || ''),
+      plate: String(g.Plate || ''), companions: Number(g.Companions || 0), in: ms(g.In), out: g.Out ? ms(g.Out) : 0, inBy: String(g.InBy || ''), outBy: String(g.OutBy || ''),
+      depts: o.depts, purposes: o.guestPurposes };
+  }
+  async function updateGuest(_, id, d, why) {
+    need(['manager']);
+    why = needWhy(why); d = d || {};
+    const g = await item('guests', id); if (!g) throw new Error('الزيارة غير موجودة.');
+    const name = txt(d.name, 80); if (!name) throw new Error('اسم الزائر مطلوب.');
+    const sameMin = function (a, b) { return Math.floor(a / 60000) === Math.floor(b / 60000); };
+    let tin = parseLocal(d.in), tout = d.out ? parseLocal(d.out) : 0;
+    if (sameMin(tin, ms(g.In))) tin = ms(g.In);
+    if (tout && g.Out && sameMin(tout, ms(g.Out))) tout = ms(g.Out);
+    if (tout && tout < tin) throw new Error('وقت الخروج قبل وقت الدخول.');
+    const f = { Title: name, Company: txt(d.company, 80), Dept: txt(d.dept, 60), Host: txt(d.host, 60), Purpose: txt(d.purpose, 40), Plate: txt(d.plate, 20),
+      Companions: Math.max(0, Math.min(50, Number(d.companions) || 0)), In: iso(tin), Out: tout ? iso(tout) : null, Status: tout ? 'OUT' : 'IN' };
+    const ch = [];
+    [['Title', 'الاسم'], ['Company', 'الجهة'], ['Dept', 'القسم'], ['Host', 'المسؤول'], ['Purpose', 'السبب'], ['Plate', 'السيارة'], ['Companions', 'المرافقين']].forEach(function (k) {
+      if (String(g[k[0]] == null ? '' : g[k[0]]) !== String(f[k[0]])) ch.push(k[1] + ': ' + (g[k[0]] || '—') + ' ← ' + (f[k[0]] || '—')); });
+    if (ms(g.In) !== tin) ch.push('الدخول: ' + dm(g.In) + ' ← ' + dm(tin));
+    if ((g.Out ? ms(g.Out) : 0) !== tout) ch.push('الخروج: ' + (g.Out ? dm(g.Out) : '—') + ' ← ' + (tout ? dm(tout) : '—'));
+    if (!ch.length) return { changed: false };
+    if (!tout && g.Out) f.OutBy = ''; if (tout && !g.Out) f.OutBy = user.email;
+    await update('guests', g.id, f);
+    await log('تعديل زائر', name + ' · ' + ch.join(' · ') + ' · السبب: ' + why);
+    return { changed: true };
   }
 
   async function clockEmp(_, empId, kindIn, reason, note) {
@@ -1347,6 +1597,20 @@
     if (inAt) { out.open = true; out.present += minsBetween(inAt, Math.min(nowT, Math.max(inAt, w.end))); }
     return out;
   }
+  function await_C(A) { return A.C; }
+  const WDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  function holidayKey(v) {
+    let m = String(v).match(/(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return m[1] + '-' + pad(m[2]) + '-' + pad(m[3]);
+    m = String(v).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return m[3] + '-' + pad(m[2]) + '-' + pad(m[1]);
+    return '';
+  }
+  async function offDays() {
+    const s = await settings(), raw = String(s['أيام العطلة الأسبوعية'] == null ? 'الجمعة، السبت' : s['أيام العطلة الأسبوعية']);
+    const wd = WDAYS.map(function (n, i) { return raw.indexOf(n) >= 0 ? i : -1; }).filter(function (i) { return i >= 0; });
+    const hol = {};
+    (await items('options')).forEach(function (r) { if (String(r.Kind || '').trim() === 'عطلة رسمية') { const k = holidayKey(r.Title); if (k) hol[k] = String(r.Title); } });
+    return { isOff: function (d) { return wd.indexOf(new Date(d + 'T12:00:00').getDay()) >= 0 || !!hol[d]; }, label: wd.map(function (i) { return WDAYS[i]; }).join(' و') || 'بدون عطلة أسبوعية' };
+  }
   async function attendSummaries(fromKey, toKey) {
     const C = await shiftCfg(), emps = await activeEmps();
     const recs = await safeItems('attend', F('Time') + ' ge ' + q(iso(dayStart(fromKey))) + ' and ' + F('Time') + ' lt ' + q(iso(dayStart(toKey) + 2 * 86400000)));
@@ -1355,9 +1619,9 @@
     recs.forEach(function (r) { if (r.ShiftDay < fromKey || r.ShiftDay > toKey) return; const k = r.EmpId + '|' + r.ShiftDay + '|' + r.Shift; (g[k] = g[k] || []).push(r); });
     const rows = Object.keys(g).map(function (k) {
       const rs = g[k].sort(function (a, b) { return ms(a.Time) - ms(b.Time); }), e = eBy[rs[0].EmpId] || { id: String(rs[0].EmpId), name: String(rs[0].Title), no: String(rs[0].EmpNo || ''), dept: String(rs[0].Dept || ''), type: 'شركة' };
-      return Object.assign({ emp: e }, shiftSummary(e, rs, C, Date.now()));
+      return Object.assign({ emp: e, recs: rs }, shiftSummary(e, rs, C, Date.now()));
     });
-    return { emps: emps, rows: rows };
+    return { emps: emps, rows: rows, C: C };
   }
 
   // ===================== إدارة الموظفين (مدير الأمن) =====================
@@ -1413,7 +1677,7 @@
 
   // ===================== إدارة القوائم (مدير الأمن) =====================
 
-  const OPTION_KINDS = ['عميل', 'صنف', 'نوع الكمية', 'غرف مونة 1', 'غرف مونة 3', 'غرف مونة 4', 'قسم', 'سبب الزيارة', 'سبب عدم العملية'];
+  const OPTION_KINDS = ['عميل', 'صنف', 'نوع الكمية', 'غرف مونة 1', 'غرف مونة 3', 'غرف مونة 4', 'قسم', 'سبب الزيارة', 'سبب عدم العملية', 'عطلة رسمية'];
 
   async function getOptionsAdmin() {
     need(['manager']);
@@ -1505,6 +1769,6 @@
     getHangarState: getHangarState, park: park, cancelPark: cancelPark, getDepartInfo: getDepartInfo, depart: depart,
     getManagerState: getManagerState, searchVisits: searchVisits, getVisit: getVisit, updateVisit: updateVisit, updateStop: updateStop,
     addStop: addStop, getGuestState: getGuestState, registerGuest: registerGuest, guestExit: guestExit,
-    getAttendState: getAttendState, getEmpHistory: getEmpHistory, clockEmp: clockEmp, getEmpsAdmin: getEmpsAdmin, addEmps: addEmps, deleteEmp: deleteEmp, getOptionsAdmin: getOptionsAdmin, addOptions: addOptions, deleteOption: deleteOption, getReportList: getReportList, getReport: getReport, setupLists: setupLists
+    getAttendState: getAttendState, getEmpHistory: getEmpHistory, saveAttend: saveAttend, deleteAttend: deleteAttend, getGuest: getGuest, updateGuest: updateGuest, clockEmp: clockEmp, getEmpsAdmin: getEmpsAdmin, addEmps: addEmps, deleteEmp: deleteEmp, getOptionsAdmin: getOptionsAdmin, addOptions: addOptions, deleteOption: deleteOption, getReportList: getReportList, getReport: getReport, setupLists: setupLists
   };
 })();
