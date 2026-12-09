@@ -310,6 +310,8 @@
   .hact { margin-inline-start: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .hbtn { display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 18px; border-radius: 6px; border: 0; background: #0072ed; color: #fff !important; font: 600 16px Inter, 'IBM Plex Sans Arabic', sans-serif; text-decoration: none; cursor: pointer; white-space: nowrap; transition: background .15s, transform .15s; }
   .hbtn:hover { background: #0054b1; transform: translateY(-1px); }
+  .hbtn.portal { background: #00c7ed; color: #061a2c !important; }
+  .hbtn.portal:hover { background: #33d4f2; }
   .hbtn.ghost { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.28); }
   .hbtn.ghost:hover { background: rgba(255,255,255,.18); }
   .uchip { display: inline-flex; align-items: center; gap: 8px; color: #e8edf2; font-size: 15px; padding: 0 6px; }
@@ -409,7 +411,8 @@ function decorate() {
   const h = $('header.top');
   if (!h || !st.user || $('#who')) return;
   h.insertAdjacentHTML('beforeend', '<div class="hact" id="who">' +
-    (st.user.role === 'admin' && BOOT.screen ? '<a class="hbtn" href="' + esc(url('')) + '">▦ الشاشات</a>' : '') +
+    ((st.user.role === 'admin' || st.user.role === 'viewer') ? '<a class="hbtn portal" href="https://yas53r.github.io/">▦ أنظمة مونة</a>' : '') +
+    (st.user.role === 'admin' && BOOT.screen ? '<a class="hbtn ghost" href="' + esc(url('')) + '">الشاشات</a>' : '') +
     '<span class="uchip"><i>' + esc((st.user.name || st.user.email || '?').trim().charAt(0).toUpperCase()) + '</i>' + esc(st.user.name || st.user.email) + '</span>' +
     '<button class="hbtn ghost" id="signout">⏻ تسجيل الخروج</button></div>');
   const pb = $('#m_print'); if (pb) { pb.className = 'hbtn'; $('#who').insertBefore(pb, $('#who').firstChild); }
