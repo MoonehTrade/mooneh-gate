@@ -1250,13 +1250,47 @@
     const list = res[0].map(function (e) {
       const rs = (rBy[e.id] || []).sort(function (a, b) { return ms(a.Time) - ms(b.Time); }), last = rs[rs.length - 1];
       const inside = !!last && last.Kind === 'دخول';
-      const x = Object.assign(e, { inside: inside, last: last ? ms(last.Time) : 0, lastKind: last ? String(last.Kind) : '', lastReason: last ? String(last.Reason || '') : '' });
+      const t0 = todayStart();
+      const x = Object.assign(e, { inside: inside, last: last ? ms(last.Time) : 0, lastKind: last ? String(last.Kind) : '', lastReason: last ? String(last.Reason || '') : '',
+        today: rs.filter(function (r) { return ms(r.Time) >= t0 || (inside && r.ShiftDay === last.ShiftDay && r.Shift === last.Shift); })
+          .map(function (r) { return { k: String(r.Kind), t: ms(r.Time), r: String(r.Reason || ''), m: Number(r.Mins || 0), n: String(r.Note || '') }; }) });
       if (inside) { const sh = { shift: String(last.Shift), day: String(last.ShiftDay) }; x.shift = sh.shift; x.win = shiftWin(e.type, sh, C).label;
         const first = rs.filter(function (r) { return r.ShiftDay === last.ShiftDay && r.Shift === last.Shift && r.Kind === 'دخول'; })[0];
         x.lateMins = first && first.Reason === 'تأخير' ? Number(first.Mins || 0) : 0; }
       return x;
     });
     return { now: Date.now(), emps: list, present: list.filter(function (e) { return e.inside; }).length };
+  }
+
+  async function getEmpHistory(_, empId, fromKey, toKey) {
+    need(['manager', 'viewer']);
+    const e0 = await item('emps', empId);
+    if (!e0) throw new Error('الموظف غير موجود.');
+    const e = empRow(e0), C = await shiftCfg();
+    const today = localDay(Date.now());
+    toKey = /^\d{4}-\d{2}-\d{2}$/.test(toKey || '') ? toKey : today;
+    fromKey = /^\d{4}-\d{2}-\d{2}$/.test(fromKey || '') ? fromKey : addDay(toKey, -6);
+    if (fromKey > toKey) { const t = fromKey; fromKey = toKey; toKey = t; }
+    const recs = (await safeItems('attend', F('EmpId') + ' eq ' + e.id + ' and ' + F('Time') + ' ge ' + q(iso(dayStart(fromKey))) + ' and ' + F('Time') + ' lt ' + q(iso(dayStart(toKey) + 2 * 86400000))))
+      .filter(function (r) { return r.ShiftDay >= fromKey && r.ShiftDay <= toKey; }).sort(function (a, b) { return ms(a.Time) - ms(b.Time); });
+    const g = {}, order = [];
+    recs.forEach(function (r) { const k = r.ShiftDay + '|' + r.Shift; if (!g[k]) { g[k] = []; order.push(k); } g[k].push(r); });
+    const tot = { days: {}, present: 0, 'تأخير': 0, 'مغادرة': 0, 'مغادرة عمل': 0, lateCount: 0 };
+    const shifts = order.reverse().map(function (k) {
+      const rs = g[k], sm = shiftSummary(e, rs, C, Date.now());
+      tot.days[sm.day] = 1; tot.present += sm.present; tot['تأخير'] += sm['تأخير']; tot['مغادرة'] += sm['مغادرة']; tot['مغادرة عمل'] += sm['مغادرة عمل']; if (sm['تأخير']) tot.lateCount++;
+      let lastOut = null;
+      return { day: sm.day, shift: sm.shift, win: shiftWin(e.type, { shift: sm.shift, day: sm.day }, C).label, present: sm.present, open: sm.open,
+        late: sm['تأخير'], leave: sm['مغادرة'], work: sm['مغادرة عمل'],
+        events: rs.map(function (r) {
+          const t = ms(r.Time), ev = { k: String(r.Kind), t: t, r: String(r.Reason || ''), m: Number(r.Mins || 0), n: String(r.Note || ''), by: String(r.By || ''), back: 0 };
+          if (r.Kind === 'دخول' && lastOut) { ev.back = minsBetween(lastOut, t); }
+          lastOut = r.Kind === 'خروج' ? t : null;
+          return ev;
+        }) };
+    });
+    return { emp: e, from: fromKey, to: toKey, shifts: shifts,
+      totals: { days: Object.keys(tot.days).length, present: tot.present, late: tot['تأخير'], lateCount: tot.lateCount, leave: tot['مغادرة'], work: tot['مغادرة عمل'] } };
   }
 
   async function clockEmp(_, empId, kindIn, reason, note) {
@@ -1470,6 +1504,6 @@
     getHangarState: getHangarState, park: park, cancelPark: cancelPark, getDepartInfo: getDepartInfo, depart: depart,
     getManagerState: getManagerState, searchVisits: searchVisits, getVisit: getVisit, updateVisit: updateVisit, updateStop: updateStop,
     addStop: addStop, getGuestState: getGuestState, registerGuest: registerGuest, guestExit: guestExit,
-    getAttendState: getAttendState, clockEmp: clockEmp, getEmpsAdmin: getEmpsAdmin, addEmps: addEmps, deleteEmp: deleteEmp, getOptionsAdmin: getOptionsAdmin, addOptions: addOptions, deleteOption: deleteOption, getReportList: getReportList, getReport: getReport, setupLists: setupLists
+    getAttendState: getAttendState, getEmpHistory: getEmpHistory, clockEmp: clockEmp, getEmpsAdmin: getEmpsAdmin, addEmps: addEmps, deleteEmp: deleteEmp, getOptionsAdmin: getOptionsAdmin, addOptions: addOptions, deleteOption: deleteOption, getReportList: getReportList, getReport: getReport, setupLists: setupLists
   };
 })();

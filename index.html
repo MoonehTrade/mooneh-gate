@@ -266,7 +266,17 @@
   .chips.tri { display: grid; grid-template-columns: repeat(3, 1fr); }
   .chips.tri .chip { padding: 14px 6px; font-size: 17px; }
   .secbar.msec { margin: 0 0 14px; }
-  body.viewer [data-et="admin"] { display: none !important; }
+  body.viewer [data-et="admin"], body.viewer [data-mt="search"] { display: none !important; }
+  #me_list tbody tr { cursor: pointer; } #me_list tbody tr:hover td { background: #f3f8fe; }
+  .mv { font-size: 14px; color: #33475b; line-height: 1.8; }
+  .sheet.wide { max-width: 760px; }
+  .htot { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0; }
+  .htot div { background: #f1f3f5; border-radius: 6px; padding: 6px; text-align: center; font-size: 13px; color: #5b6b7a; }
+  .htot div b { display: block; font-size: 18px; color: #0b1d33; }
+  .htot div.w { background: #fdf0d5; color: #7a4d00; } .htot div.w b { color: #7a4d00; }
+  .htl { border-right: 3px solid #00c7ed; padding-right: 12px; max-height: 52vh; overflow: auto; }
+  .hday { font-size: 14px; color: #12385d; font-weight: 600; margin: 12px 0 2px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .hev { display: grid; grid-template-columns: 82px 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eef0f2; font-size: 15px; }
   .pill-in { display: inline-block; background: #e6f1fd; color: #0054b1; border-radius: 4px; padding: 1px 8px; font-size: 14px; font-weight: 600; }
   .pill-out { display: inline-block; background: #eef0f2; color: #5b6b7a; border-radius: 4px; padding: 1px 8px; font-size: 14px; }
   .optog { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
@@ -350,9 +360,9 @@
 <div id="modal" class="modal hidden"></div>
 <div id="toast" class="hidden"></div>
 
-<script src="config.js?v=8"></script>
+<script src="config.js?v=9"></script>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.39.0/lib/msal-browser.min.js"></script>
-<script src="gate-data.js?v=8"></script>
+<script src="gate-data.js?v=9"></script>
 <script>
 const P = new URLSearchParams(location.search);
 const BOOT = {
@@ -1253,13 +1263,54 @@ function renderMEmps() {
     return (!q || (e.name + ' ' + e.no + ' ' + e.dept).indexOf(q) >= 0) &&
       (st.meF === 'all' || (st.meF === 'in' && e.inside) || (st.meF === 'out' && !e.inside) || (st.meF === 'late' && e.inside && e.lateMins));
   }).sort(function (a, b) { return (b.inside - a.inside) || a.name.localeCompare(b.name, 'ar'); });
-  $('#me_list').innerHTML = list.length ? '<table class="t"><thead><tr><th>الموظف</th><th>الرقم</th><th>القسم</th><th>الدوام</th><th>الحالة</th><th>آخر حركة</th></tr></thead><tbody>' + list.map(function (e) {
+  $('#me_list').innerHTML = list.length ? '<table class="t"><thead><tr><th>الموظف</th><th>الرقم</th><th>القسم</th><th>الدوام</th><th>الحالة</th><th>حركات اليوم</th><th></th></tr></thead><tbody>' + list.map(function (e) {
     const stx = e.inside ? '<span class="pill-in">متواجد</span>' + (e.lateMins ? ' <span class="noop-b">تأخير ' + fm(e.lateMins) + '</span>' : '')
       : '<span class="pill-out">غير متواجد</span>' + (e.lastReason ? ' <span class="sub">(' + esc(e.lastReason) + ')</span>' : '');
     return '<tr><td><b>' + esc(e.name) + '</b></td><td>' + esc(e.no) + '</td><td>' + esc(e.dept) + '</td><td>' + (e.type === 'شركة' ? 'دوام الشركة' : esc(e.type) + (e.inside && e.shift ? ' · ' + esc(e.shift) : '')) + '</td>' +
-      '<td>' + stx + '</td><td>' + (e.last ? (e.inside ? 'دخل ' : 'خرج ') + hhmm(e.last) + ' · ' + elapsed(e.last) : '—') + '</td></tr>';
+      '<td>' + stx + '</td><td class="mv">' + ((e.today || []).length ? e.today.map(function (v) {
+        return v.k + ' ' + hhmm(v.t) + (v.r ? ' <span class="noop-b">' + esc(v.r) + (v.k === 'دخول' && v.r === 'تأخير' && v.m ? ' ' + fm(v.m) : '') + '</span>' : '') + (v.n ? ' <span class="sub">(' + esc(v.n) + ')</span>' : '');
+      }).join(' · ') : (e.last ? '<span class="sub">آخر حركة: ' + esc(e.lastKind) + ' ' + dt(e.last) + '</span>' : '<span class="sub">—</span>')) + '</td>' +
+      '<td><button class="btn small ghost" data-hist="' + esc(e.id) + '">التفاصيل</button></td></tr>';
   }).join('') + '</tbody></table>' : '<div class="empty">لا توجد نتائج</div>';
+  $$('#me_list tbody tr').forEach(function (tr) { tr.onclick = function () { const b = tr.querySelector('[data-hist]'); if (b) openEmpHist(b.dataset.hist); }; });
 }
+function openEmpHist(id, from, to) {
+  const e = (st.medata.emps || []).filter(function (x) { return x.id === id; })[0] || { name: '' };
+  if (!from) openModal('<div id="hwrap"><h2>' + esc(e.name) + '</h2><div class="empty">جارٍ التحميل…</div></div>');
+  $('#modal .sheet').classList.add('wide');
+  api('getEmpHistory', null, id, from || '', to || '').then(function (h) {
+    st.hist = h;
+    const T = h.totals, E = h.emp;
+    $('#hwrap').innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:start;gap:8px"><div><h2 style="margin:0">' + esc(E.name) + '</h2><p class="meta" style="margin:2px 0 0">' + esc(E.no) + ' · ' + esc(E.dept) + ' · ' + (E.type === 'شركة' ? 'دوام الشركة' : esc(E.type) + ' · ورديات') + '</p></div>' +
+        '<button class="btn small ghost" id="hClose">✕</button></div>' +
+      '<div class="fbar" style="margin-top:10px"><label class="sub">من <input type="date" id="h_from" value="' + h.from + '"></label><label class="sub">إلى <input type="date" id="h_to" value="' + h.to + '"></label>' +
+        '<button class="btn small" id="h_go">عرض</button><button class="btn small xl" id="h_xls">⬇ Excel</button></div>' +
+      '<div class="htot"><div><b>' + T.days + '</b>أيام حضور</div><div><b>' + fm(T.present) + '</b>ساعات التواجد</div>' +
+        '<div class="' + (T.late ? 'w' : '') + '"><b>' + fm(T.late) + '</b>تأخير (' + T.lateCount + ' مرة)</div><div class="' + (T.leave ? 'w' : '') + '"><b>' + fm(T.leave) + '</b>مغادرة</div><div><b>' + fm(T.work) + '</b>مغادرة عمل</div></div>' +
+      '<div class="htl">' + (h.shifts.length ? h.shifts.map(function (s) {
+        return '<div class="hday">' + dayName(s.day) + ' ' + s.day.split('-').reverse().join('/') + ' · ' + esc(s.shift) + (E.type !== 'شركة' ? ' (' + esc(s.win) + ')' : '') +
+          ' <span class="sub">· تواجد ' + fm(s.present) + (s.open ? ' (لسا متواجد)' : '') + '</span></div>' +
+          s.events.map(function (v) {
+            return '<div class="hev"><b>' + hhmm(v.t) + '</b><span>' + v.k +
+              (v.r ? ' <span class="noop-b">' + esc(v.r) + (v.k === 'دخول' && !v.back && v.m ? ' ' + fm(v.m) : '') + '</span>' : '') +
+              (v.back ? ' · رجع بعد ' + fm(v.back) : '') + (v.n ? ' · ملاحظة: ' + esc(v.n) : '') + (v.by ? ' <span class="sub">· سجّلها: ' + esc(v.by) + '</span>' : '') + '</span></div>';
+          }).join('');
+      }).join('') : '<div class="empty">ما في حركات بهاي الفترة</div>') + '</div>';
+    $('#hClose').onclick = closeModal;
+    $('#h_go').onclick = function () { openEmpHist(id, $('#h_from').value, $('#h_to').value); };
+    $('#h_xls').onclick = function () {
+      const rows = [];
+      h.shifts.slice().reverse().forEach(function (s) { s.events.forEach(function (v) {
+        rows.push([s.day.split('-').reverse().join('/'), s.shift, v.k, hhmm(v.t), v.r, v.r && v.k === 'دخول' && !v.back && v.m ? fm(v.m) : (v.back ? 'رجع بعد ' + fm(v.back) : ''), v.n, v.by]); }); });
+      reportXlsx({ title: 'حركات الموظف ' + E.name, columns: ['اليوم', 'الوردية', 'الحركة', 'الوقت', 'السبب', 'المدة', 'ملاحظة', 'سجّلها'], rows: rows,
+        meta: [['الموظف', E.name + ' · ' + E.no], ['القسم', E.dept], ['الفترة', h.from.split('-').reverse().join('/') + ' - ' + h.to.split('-').reverse().join('/')]],
+        totals: ['أيام الحضور ' + T.days + ' · التواجد ' + fm(T.present) + ' · التأخير ' + fm(T.late) + ' · المغادرة ' + fm(T.leave) + ' · مغادرة العمل ' + fm(T.work)] });
+    };
+  }).catch(function (er) { if ($('#hwrap')) $('#hwrap').innerHTML = '<h2>' + esc(e.name) + '</h2><div class="msg err">' + esc(er.message) + '</div><button class="btn ghost" onclick="closeModal()">إغلاق</button>'; });
+}
+function dayName(k) { return ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][new Date(k + 'T12:00:00').getDay()]; }
+
 function renderMGuests() {
   const d = st.mgdata; if (!d || !$('#mg_in')) return;
   $('#clock').textContent = hhmm(nowMs());
