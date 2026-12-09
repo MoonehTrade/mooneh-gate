@@ -34,7 +34,8 @@
   .tab.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
   .panel { background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 18px; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 14px; }
+  .grid2 > .field { min-width: 0; } .gwrap .field input { width: 100%; box-sizing: border-box; }
   .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
   .field label { font-size: 15px; color: var(--soft); font-weight: 500; }
   .field input, .field select { padding: 12px 14px; border: 2px solid var(--line); border-radius: 10px; background: #fff; min-height: 52px; }
@@ -108,7 +109,7 @@
 
   /* مدير الأمن */
   .wide-main { max-width: 1500px; }
-  .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 12px; margin-bottom: 16px; }
   .kpi { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 12px 16px; }
   .kpi b { display: block; font-size: 34px; font-family: Inter, 'IBM Plex Sans Arabic', Tahoma, Arial, sans-serif; }
   .kpi span { color: var(--soft); font-size: 15px; }
@@ -247,6 +248,31 @@
   .archbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; margin-bottom: 12px; }
   .archbar input { padding: 6px 10px; border: 1px solid #bbb; border-radius: 3px; }
   body.arch .archbar { background: #fff7e6; border-color: #f0cf8f; color: #6b4e00; }
+  .secbar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .secbar .sec { height: 54px; border: 1px solid rgba(0,199,237,.35); border-radius: 8px; background: rgba(10,40,70,.75); color: #fff; font: 600 18px inherit; font-family: inherit; cursor: pointer; }
+  .secbar .sec.on { background: #0072ed; border-color: #00c7ed; }
+  .secbar .sec b { color: #9fdff0; font-weight: 600; }
+  .gwrap { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 14px; align-items: start; }
+  @media (max-width: 900px) { .gwrap { grid-template-columns: 1fr; } }
+  .deptgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .dept { border: 1px solid #bbb; background: #fff; border-radius: 6px; padding: 12px 8px; font: 600 16px inherit; font-family: inherit; cursor: pointer; color: #061a2c; }
+  .dept.on { border: 2px solid var(--accent); background: #e6f1fd; color: var(--accent-ink); }
+  .card.latecard { border-color: #f2b84b; background: #fffaf0; }
+  .emplist { display: grid; gap: 6px; }
+  .emprow { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; background: #fff; }
+  .emprow .btn { min-width: 96px; }
+  .btn.go { background: #1d7a4f; color: #fff; }
+  .btn.faded { background: #eef0f2; color: #9aa6b0; }
+  .chips.tri { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .chips.tri .chip { padding: 14px 6px; font-size: 17px; }
+  .optog { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+  .optog button { border: 1px solid #bbb; background: #fff; border-radius: 6px; padding: 10px; font: 600 16px inherit; font-family: inherit; cursor: pointer; }
+  .optog button small { display: block; font-weight: 400; font-size: 13px; color: var(--soft); }
+  .optog button.on[data-op="1"] { border: 2px solid var(--accent); background: #e6f1fd; color: var(--accent-ink); }
+  .optog button.on[data-op="0"] { border: 2px solid #f2b84b; background: #fdf0d5; color: #7a4d00; }
+  .msg.warnbox { background: #fdf0d5; color: #7a4d00; border: 1px solid #f2b84b; border-radius: 4px; padding: 8px 10px; margin: 8px 0; }
+  .chips.rsn .chip { font-size: 15px; }
+  .noop-b { display: inline-block; background: #fdf0d5; color: #7a4d00; border: 1px solid #f2b84b; border-radius: 4px; padding: 1px 8px; font-size: 14px; font-weight: 600; }
   body.viewer .editbtn, body.viewer #mAddS, body.viewer [data-mt="lists"] { display: none !important; }
   .fchip { border: 1px solid #bbb; border-radius: 3px; }
   .fchip.on { background: var(--accent); border-color: var(--accent); }
@@ -318,9 +344,9 @@
 <div id="modal" class="modal hidden"></div>
 <div id="toast" class="hidden"></div>
 
-<script src="config.js?v=6"></script>
+<script src="config.js?v=7"></script>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.39.0/lib/msal-browser.min.js"></script>
-<script src="gate-data.js?v=6"></script>
+<script src="gate-data.js?v=7"></script>
 <script>
 const P = new URLSearchParams(location.search);
 const BOOT = {
@@ -470,6 +496,8 @@ function start() {
 function refresh() {
   if (st.modalOpen || st.busy) return Promise.resolve();
   if (ROLE === 'manager' && st.mDay && st.data && st.data.archive === st.mDay) return Promise.resolve();
+  if (ROLE === 'gate' && st.sec === 'guest') return api('getGuestState').then(function (d) { st.gdata = d; renderGuests(); }).catch(handleErr);
+  if (ROLE === 'gate' && st.sec === 'emp') return api('getAttendState').then(function (d) { st.edata = d; renderEmps(); }).catch(handleErr);
   const p = ROLE === 'gate' ? api('getGateState') : ROLE === 'manager' ? api('getManagerState', null, st.mDay || '') : api('getHangarState', null, BOOT.hangar);
   return p.then(function (d) {
     st.data = d; st.skew = d.now - Date.now();
@@ -478,7 +506,7 @@ function refresh() {
 }
 function tick() {
   if (st.modalOpen || !st.data) return;
-  if (ROLE === 'gate') renderExitList(); else if (ROLE === 'manager') renderManager(); else renderHangarLists();
+  if (ROLE === 'gate') { if (st.sec === 'guest') renderGuests(); else if (st.sec === 'emp') renderEmps(); else renderExitList(); } else if (ROLE === 'manager') renderManager(); else renderHangarLists();
 }
 
 
@@ -489,6 +517,9 @@ function renderGate() {
     '<header class="top"><div class="brand"><h1>البوابة الرئيسية</h1><small>مونة · حركة المركبات</small></div>' +
     '<div class="stats" id="stats"></div></header>' +
     '<main>' +
+    '<div class="secbar" id="secbar"><button class="sec on" data-sec="veh">🚚 المركبات</button><button class="sec" data-sec="guest">🧑‍💼 الزوار <b id="secG"></b></button>' +
+      '<button class="sec" data-sec="emp">👥 دوام الموظفين <b id="secE"></b></button></div>' +
+    '<div id="secVeh">' +
     '<div class="tabs"><button class="tab on" data-tab="in">تسجيل وصول</button><button class="tab" data-tab="out" id="tabOut">تسجيل خروج</button></div>' +
     '<section id="paneIn" class="panel">' +
       '<div class="grid2">' +
@@ -511,14 +542,27 @@ function renderGate() {
       '<input class="search" id="search" placeholder="ابحث برقم السيارة أو العميل أو السائق" autocomplete="off">' +
       '<div id="exitList"></div>' +
     '</section>' +
+    '</div><div id="secGuest" class="hidden"></div><div id="secEmp" class="hidden"></div>' +
     '</main>' +
     '<datalist id="dl_customers">' + c.customers.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>' +
     '<datalist id="dl_categories">' + c.categories.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>';
 
-  $$('.tab').forEach(function (b) {
+  st.sec = 'veh';
+  $('#secbar').onclick = function (e) {
+    const b = e.target.closest('.sec'); if (!b) return;
+    st.sec = b.dataset.sec;
+    $$('#secbar .sec').forEach(function (x) { x.classList.toggle('on', x === b); });
+    $('#secVeh').classList.toggle('hidden', st.sec !== 'veh');
+    $('#secGuest').classList.toggle('hidden', st.sec !== 'guest');
+    $('#secEmp').classList.toggle('hidden', st.sec !== 'emp');
+    if (st.sec === 'guest' && !$('#g_name')) renderGuestShell();
+    if (st.sec === 'emp' && !$('#e_q')) renderEmpShell();
+    refresh();
+  };
+  $$('#secVeh .tab').forEach(function (b) {
     b.onclick = function () {
       st.tab = b.dataset.tab;
-      $$('.tab').forEach(function (x) { x.classList.toggle('on', x === b); });
+      $$('#secVeh .tab').forEach(function (x) { x.classList.toggle('on', x === b); });
       $('#paneIn').classList.toggle('hidden', st.tab !== 'in');
       $('#paneOut').classList.toggle('hidden', st.tab !== 'out');
       if (st.tab === 'out') { renderExitList(); refresh(); }
@@ -571,6 +615,7 @@ function updateGate() {
   $('#stats').innerHTML = '<span>داخل الموقع <b>' + d.inside.length + '</b></span><span>وصل اليوم <b>' + d.arrivedToday +
     '</b></span><span>خرج اليوم <b>' + d.exitedToday + '</b></span>';
   $('#tabOut').textContent = 'تسجيل خروج (' + d.inside.length + ')';
+  if ($('#secG')) $('#secG').textContent = d.guestsInside ? '(' + d.guestsInside + ')' : '';
   if (st.tab === 'out') renderExitList();
 }
 
@@ -596,12 +641,21 @@ function confirmExit(id) {
   const v = st.data.inside.filter(function (x) { return x.id === id; })[0];
   if (!v) return;
   openModal('<h2>تسجيل خروج</h2><p class="meta">السيارة <b dir="ltr">' + esc(v.plate) + '</b> · ' + esc(v.customer) + '</p>' +
-    '<p>' + esc(v.label) + '</p><div id="mErr"></div>' +
+    '<p>' + esc(v.label) + '</p>' +
+    (v.needReason ? '<div class="msg warnbox">هاي السيارة ما نزّلت ولا حمّلت. اختار السبب (إجباري)</div>' + reasonPicker('m_noop', st.data.noopReasons || []) : '') +
+    '<div id="mErr"></div>' +
     '<div class="row-btns"><button class="btn" id="mOk">تأكيد الخروج</button><button class="btn ghost" id="mCancel">إلغاء</button></div>');
   $('#mCancel').onclick = closeModal;
+  if (v.needReason) bindPicker('m_noop');
   const send = function (force) {
+    let noop = null;
+    if (v.needReason) {
+      noop = pickerVal('m_noop');
+      if (!noop.reason) return $('#mErr').innerHTML = '<div class="msg err">اختار سبب عدم العملية.</div>';
+      if (noop.reason === 'أخرى' && !noop.note.trim()) return $('#mErr').innerHTML = '<div class="msg err">اكتب ملاحظة توضّح السبب.</div>';
+    }
     $('#mOk').disabled = true;
-    api('registerExit', st.pin, id, force).then(function (r) {
+    api('registerExit', st.pin, id, force, noop).then(function (r) {
       if (r.needConfirm) {
         $('#mErr').innerHTML = '<div class="msg err">' + esc(r.message) + '</div>';
         $('#mOk').textContent = 'نعم، سجّل الخروج'; $('#mOk').disabled = false;
@@ -613,6 +667,158 @@ function confirmExit(id) {
   };
   $('#mOk').onclick = function () { send(false); };
 }
+
+
+// ---------- البوابة: الزوار ----------
+function renderGuestShell() {
+  st.gform = {};
+  $('#secGuest').innerHTML =
+    '<div class="gwrap"><section class="panel">' +
+      '<h3 class="section-title" style="margin-top:0">تسجيل زائر جديد</h3>' +
+      '<div class="grid2"><div class="field"><label>اسم الزائر</label><input id="g_name" autocomplete="off"></div>' +
+        '<div class="field"><label>الجهة / الشركة</label><input id="g_company" autocomplete="off"></div></div>' +
+      '<div class="field"><label>رايح على قسم</label><div class="deptgrid" id="g_dept"></div></div>' +
+      '<div class="field hidden" id="g_hostw"><label>المسؤول</label><div class="chips" id="g_host"></div></div>' +
+      '<div class="sub" id="g_hostone" style="margin:-4px 0 10px;color:var(--accent-ink)"></div>' +
+      '<div class="field"><label>سبب الزيارة</label><div class="chips" id="g_purpose"></div></div>' +
+      '<div class="grid2"><div class="field"><label>رقم السيارة (اختياري)</label><input id="g_plate" autocomplete="off"></div>' +
+        '<div class="field"><label>عدد المرافقين</label><input id="g_comp" inputmode="numeric" value="0" autocomplete="off"></div></div>' +
+      '<button class="btn wide" id="g_go">تسجيل دخول الزائر</button>' +
+    '</section><section class="panel"><h3 class="section-title" style="margin-top:0">الزوار داخل الموقع <span class="count" id="g_cnt">0</span></h3><div id="g_list"><div class="empty">جارٍ التحميل…</div></div></section></div>';
+  $('#g_dept').onclick = function (e) {
+    const b = e.target.closest('.dept'); if (!b) return;
+    const d = (st.gdata.depts || [])[Number(b.dataset.i)];
+    st.gform.dept = d.name; st.gform.host = d.hosts.length === 1 ? d.hosts[0] : '';
+    drawGuestForm();
+  };
+  $('#g_host').onclick = function (e) { const b = e.target.closest('.chip'); if (!b) return; st.gform.host = b.dataset.h; drawGuestForm(); };
+  $('#g_purpose').onclick = function (e) { const b = e.target.closest('.chip'); if (!b) return; st.gform.purpose = b.dataset.p; drawGuestForm(); };
+  $('#g_go').onclick = function () {
+    const f = st.gform, d = { name: $('#g_name').value, company: $('#g_company').value, dept: f.dept, host: f.host, purpose: f.purpose, plate: $('#g_plate').value, companions: $('#g_comp').value };
+    const dp = (st.gdata.depts || []).filter(function (x) { return x.name === f.dept; })[0];
+    const miss = !d.name.trim() ? 'اسم الزائر' : !f.dept ? 'القسم' : (dp && dp.hosts.length > 1 && !f.host) ? 'المسؤول' : !f.purpose ? 'سبب الزيارة' : '';
+    if (miss) return toast('أكمل: ' + miss, true);
+    const btn = this; btn.disabled = true; st.busy = true;
+    api('registerGuest', st.pin, d).then(function (r) {
+      toast('تم تسجيل دخول الزائر ' + r.name);
+      ['g_name', 'g_company', 'g_plate'].forEach(function (id) { $('#' + id).value = ''; }); $('#g_comp').value = '0';
+      st.gform = {}; drawGuestForm(); $('#g_name').focus();
+    }).catch(handleErr).then(function () { btn.disabled = false; st.busy = false; refresh(); });
+  };
+}
+function drawGuestForm() {
+  const g = st.gdata; if (!g || !$('#g_dept')) return;
+  const f = st.gform;
+  $('#g_dept').innerHTML = g.depts.map(function (d, i) {
+    return '<button class="dept' + (d.name === f.dept ? ' on' : '') + '" data-i="' + i + '"><b>' + esc(d.name) + '</b></button>';
+  }).join('') || '<div class="empty">ما في أقسام. أضفها من تبويب القوائم عند مدير الأمن (النوع: قسم).</div>';
+  const dp = g.depts.filter(function (x) { return x.name === f.dept; })[0];
+  $('#g_hostw').classList.toggle('hidden', !(dp && dp.hosts.length > 1));
+  $('#g_host').innerHTML = dp && dp.hosts.length > 1 ? dp.hosts.map(function (h) { return '<button class="chip' + (h === f.host ? ' on' : '') + '" data-h="' + esc(h) + '">' + esc(h) + '</button>'; }).join('') : '';
+  $('#g_hostone').textContent = dp && dp.hosts.length === 1 ? 'المسؤول: ' + dp.hosts[0] : '';
+  $('#g_purpose').innerHTML = g.purposes.map(function (p) { return '<button class="chip' + (p === f.purpose ? ' on' : '') + '" data-p="' + esc(p) + '">' + esc(p) + '</button>'; }).join('');
+}
+function renderGuests() {
+  const g = st.gdata; if (!g || !$('#g_list')) return;
+  if (!$('#g_dept').children.length || $('#g_dept').dataset.n !== String(g.depts.length)) { drawGuestForm(); $('#g_dept').dataset.n = String(g.depts.length); }
+  $('#secG').textContent = g.inside.length ? '(' + g.inside.length + ')' : '';
+  $('#g_cnt').textContent = g.inside.length;
+  $('#g_list').innerHTML = g.inside.length ? g.inside.map(function (x) {
+    return '<div class="card' + (x.late ? ' latecard' : '') + '"><div class="info"><b>' + esc(x.name) + '</b>' +
+      '<span class="sub">' + esc(x.dept) + (x.host ? ' · ' + esc(x.host) : '') + ' · ' + esc(x.purpose) + (x.company ? ' · ' + esc(x.company) : '') + '</span>' +
+      '<span class="elapsed">دخل ' + hhmm(x.in) + ' · ' + elapsed(x.in) + (x.plate ? ' · <span dir="ltr">' + esc(x.plate) + '</span>' : '') + (x.companions ? ' · مرافقين ' + x.companions : '') + '</span></div>' +
+      '<div class="actions"><button class="btn small dark" data-gout="' + esc(x.id) + '">خروج</button></div></div>';
+  }).join('') : '<div class="empty">لا يوجد زوار داخل الموقع</div>';
+  $$('[data-gout]').forEach(function (b) {
+    b.onclick = function () {
+      const x = g.inside.filter(function (y) { return y.id === b.dataset.gout; })[0];
+      openModal('<h2>خروج زائر</h2><p class="meta">' + esc(x.name) + ' · ' + esc(x.dept) + '</p><div id="mErr"></div>' +
+        '<div class="row-btns"><button class="btn" id="mOk">تأكيد الخروج</button><button class="btn ghost" id="mCancel">إلغاء</button></div>');
+      $('#mCancel').onclick = closeModal;
+      $('#mOk').onclick = function () {
+        this.disabled = true;
+        api('guestExit', st.pin, x.id).then(function (r) { closeModal(); toast('تم تسجيل خروج ' + r.name); refresh(); })
+          .catch(function (e) { $('#mOk').disabled = false; $('#mErr').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; });
+      };
+    };
+  });
+}
+
+// ---------- البوابة: دوام الموظفين ----------
+function renderEmpShell() {
+  st.efilter = 'all'; st.eq = '';
+  $('#secEmp').innerHTML = '<section class="panel">' +
+    '<div class="fbar"><input class="search" id="e_q" placeholder="بحث بالاسم أو الرقم الوظيفي" autocomplete="off" style="margin:0;flex:1">' +
+    '<button class="fchip on" data-ef="all">الكل</button><button class="fchip" data-ef="in">متواجد</button><button class="fchip" data-ef="out">غير متواجد</button></div>' +
+    '<div id="e_list"><div class="empty">جارٍ التحميل…</div></div></section>';
+  $('#e_q').oninput = function () { st.eq = this.value.trim(); renderEmps(); };
+  $$('[data-ef]').forEach(function (b) { b.onclick = function () { st.efilter = b.dataset.ef; $$('[data-ef]').forEach(function (x) { x.classList.toggle('on', x === b); }); renderEmps(); }; });
+}
+function renderEmps() {
+  const d = st.edata; if (!d || !$('#e_list')) return;
+  $('#secE').textContent = '(' + d.present + '/' + d.emps.length + ')';
+  const q = st.eq, list = d.emps.filter(function (e) {
+    return (!q || (e.name + ' ' + e.no).indexOf(q) >= 0) && (st.efilter === 'all' || (st.efilter === 'in') === e.inside);
+  });
+  if (!d.emps.length) { $('#e_list').innerHTML = '<div class="empty">ما في موظفين بالقائمة. مدير الأمن بيضيفهم من تبويب القوائم.</div>'; return; }
+  $('#e_list').innerHTML = list.length ? '<div class="emplist">' + list.map(function (e) {
+    const stx = e.inside ? '<span style="color:var(--accent-ink)">متواجد من ' + hhmm(e.last) + (e.type !== 'شركة' ? ' · وردية ' + esc(e.shift || '') + ' (' + esc(e.win || '') + ')' : '') + '</span>' +
+        (e.lateMins ? ' · <span class="noop-b">تأخير ' + fm(e.lateMins) + '</span>' : '')
+      : '<span>غير متواجد' + (e.last ? ' · آخر خروج ' + hhmm(e.last) + (e.lastReason ? ' (' + esc(e.lastReason) + ')' : '') : '') + '</span>';
+    return '<div class="emprow"><div><b>' + esc(e.name) + '</b>' + (e.no ? ' · ' + esc(e.no) : '') + ' <span class="sub">· ' + esc(e.dept) + ' · ' + (e.type === 'شركة' ? 'دوام الشركة' : esc(e.type) + ' · ورديات') + '</span>' +
+      '<div class="sub">' + stx + '</div></div>' +
+      '<button class="btn small ' + (e.inside ? 'faded' : 'go') + '" data-ein="' + esc(e.id) + '">دخول</button>' +
+      '<button class="btn small ' + (e.inside ? 'dark' : 'faded') + '" data-eout="' + esc(e.id) + '">خروج</button></div>';
+  }).join('') + '</div>' : '<div class="empty">لا توجد نتائج</div>';
+  $$('[data-ein]').forEach(function (b) { b.onclick = function () { clockFlow(b.dataset.ein, 'in'); }; });
+  $$('[data-eout]').forEach(function (b) { b.onclick = function () { clockFlow(b.dataset.eout, 'out'); }; });
+}
+function clockFlow(id, k) {
+  const e = st.edata.emps.filter(function (x) { return x.id === id; })[0]; if (!e) return;
+  const word = k === 'in' ? 'دخول' : 'خروج';
+  const send = function (reason, note) {
+    st.busy = true;
+    return api('clockEmp', st.pin, id, k, reason || '', note || '').then(function (r) {
+      if (r.needReason) {
+        openModal('<h2>' + word + ' · ' + esc(r.name) + '</h2><div class="msg warnbox">' + esc(r.message) + ' · اختار السبب</div>' +
+          '<div class="chips rsn tri" id="m_att">' + r.reasons.map(function (x) { return '<button class="chip" data-r="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' +
+          '<div class="field" style="margin-top:8px"><input id="m_att_note" placeholder="ملاحظة (اختياري)" autocomplete="off"></div><div id="mErr"></div>' +
+          '<div class="row-btns"><button class="btn" id="mOk">تسجيل ال' + word + '</button><button class="btn ghost" id="mCancel">رجوع</button></div>');
+        bindPicker('m_att');
+        $('#mCancel').onclick = closeModal;
+        $('#mOk').onclick = function () {
+          const b = $('#m_att .chip.on');
+          if (!b) return $('#mErr').innerHTML = '<div class="msg err">اختار السبب.</div>';
+          this.disabled = true;
+          send(b.dataset.r, $('#m_att_note').value).catch(function (er) { $('#mOk').disabled = false; $('#mErr').innerHTML = '<div class="msg err">' + esc(er.message) + '</div>'; });
+        };
+        return;
+      }
+      st.busy = false; closeModal(); toast('تم تسجيل ' + r.kind + ' ' + r.name); refresh();
+    }).then(function (x) { st.busy = false; return x; }, function (er) { st.busy = false; throw er; });
+  };
+  const wrong = (k === 'in') === e.inside;
+  if (wrong) {
+    openModal('<h2>متأكد؟</h2><p>' + esc(e.name) + (e.inside ? ' مسجّل متواجد. بدك تسجّل دخول مرة ثانية؟' : ' مسجّل غير متواجد. بدك تسجّل خروج؟') + '</p><div id="mErr"></div>' +
+      '<div class="row-btns"><button class="btn" id="mOk">نعم، سجّل ال' + word + '</button><button class="btn ghost" id="mCancel">إلغاء</button></div>');
+    $('#mCancel').onclick = closeModal;
+    $('#mOk').onclick = function () { closeModal(); send().catch(handleErr); };
+    return;
+  }
+  send().catch(handleErr);
+}
+
+function reasonPicker(id, reasons) {
+  return '<div class="chips rsn" id="' + id + '">' + reasons.map(function (r) { return '<button class="chip" data-r="' + esc(r) + '">' + esc(r) + '</button>'; }).join('') + '</div>' +
+    '<div class="field" style="margin-top:8px"><input id="' + id + '_note" placeholder="ملاحظة (إجبارية مع «أخرى»)" autocomplete="off"></div>';
+}
+function bindPicker(id) {
+  $('#' + id).onclick = function (e) {
+    const b = e.target.closest('.chip'); if (!b) return;
+    $$('#' + id + ' .chip').forEach(function (x) { x.classList.toggle('on', x === b); });
+  };
+}
+function pickerVal(id) { const b = $('#' + id + ' .chip.on'); return { reason: b ? b.dataset.r : '', note: $('#' + id + '_note').value }; }
 
 // ---------- الأمن الداخلي ----------
 function renderHangarShell() {
@@ -726,13 +932,22 @@ function openDepart(stopId) {
       '<p class="meta">' + esc(info.purpose) + ' · ' + esc(info.category) + (info.purpose === 'نقل داخلي' ? ' · المحطة ' + (info.stopIndex + 1) : '') + '</p>' +
       '<div class="field"><label>العميل</label><input id="m_customer" list="dl_m_customers" value="' + esc(info.customer) + '" autocomplete="off"></div>' +
       '<datalist id="dl_m_customers">' + info.customers.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>' +
-      '<div class="lines" id="m_lines">' + lineRow(info, 0) + '</div>' +
+      '<div class="optog" id="m_op"><button class="on" data-op="1">تمت العملية<small>الغرف والكميات</small></button><button data-op="0">بدون عملية<small>اختيار السبب</small></button></div>' +
+      '<div id="m_opyes"><div class="lines" id="m_lines">' + lineRow(info, 0) + '</div>' +
       '<button class="link" id="m_add">+ غرفة أخرى</button>' +
-      '<div class="total"><span>المجموع</span><span id="m_total">—</span></div>' +
+      '<div class="total"><span>المجموع</span><span id="m_total">—</span></div></div>' +
+      '<div id="m_opno" class="hidden">' + reasonPicker('m_noop', info.noopReasons || []) + '</div>' +
       dest + '<div id="mErr"></div>' +
       '<p class="sub">وقت المغادرة يُسجَّل تلقائياً عند التأكيد.</p>' +
       '<div class="row-btns"><button class="btn" id="mOk">تأكيد المغادرة</button><button class="btn ghost" id="mCancel">إلغاء</button></div>';
-    let next = 'exit';
+    let next = 'exit', noOp = false;
+    bindPicker('m_noop');
+    $('#m_op').onclick = function (e) {
+      const b = e.target.closest('button'); if (!b) return;
+      noOp = b.dataset.op === '0';
+      $$('#m_op button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      $('#m_opyes').classList.toggle('hidden', noOp); $('#m_opno').classList.toggle('hidden', !noOp);
+    };
     const total = function () {
       const sums = {};
       $$('#m_lines .line-row').forEach(function (row) {
@@ -769,8 +984,14 @@ function openDepart(stopId) {
         return { room: $('.l_room', row).value, qty: $('.l_qty', row).value, unit: $('.l_unit', row).value,
                  move: $('.l_move', row) ? $('.l_move', row).value : '' };
       });
+      let noop = null;
+      if (noOp) {
+        noop = pickerVal('m_noop');
+        if (!noop.reason) return $('#mErr').innerHTML = '<div class="msg err">اختار سبب عدم العملية.</div>';
+        if (noop.reason === 'أخرى' && !noop.note.trim()) return $('#mErr').innerHTML = '<div class="msg err">اكتب ملاحظة توضّح السبب.</div>';
+      }
       const btn = this; btn.disabled = true;
-      api('depart', st.pin, stopId, { customer: $('#m_customer').value, lines: lines, next: next }).then(function (r) {
+      api('depart', st.pin, stopId, { customer: $('#m_customer').value, lines: noOp ? [] : lines, next: next, noop: noop }).then(function (r) {
         closeModal(); toast('تم تسجيل المغادرة · الوجهة: ' + r.next); refresh();
       }).catch(function (e) {
         btn.disabled = false;
@@ -801,6 +1022,41 @@ function loadOptions() {
   }).catch(function (e) {
     $('#o_list').innerHTML = '<div class="msg err">' + esc(e && e.message ? e.message : String(e)) + '</div>';
     if (!window.GateData.getOptionsAdmin) $('#o_list').innerHTML = '<div class="msg err">ملف gate-data.js قديم. ارفع النسخة الجديدة على GitHub واعمل Ctrl+F5.</div>';
+  });
+}
+
+function loadEmpsAdmin() {
+  if (!$('#e_alist')) return;
+  if (!$('#e_add').onclick) {
+    $('#e_add').onclick = function () {
+      const btn = this; btn.disabled = true;
+      api('addEmps', null, $('#e_text').value).then(function (r) {
+        toast('تمت إضافة ' + r.added + ' موظف' + (r.dup ? ' · ' + r.dup + ' موجودين من قبل' : ''));
+        $('#e_text').value = ''; loadEmpsAdmin();
+      }).catch(handleErr).then(function () { btn.disabled = false; });
+    };
+    $('#e_aq').oninput = drawEmpsAdmin;
+  }
+  api('getEmpsAdmin').then(function (r) { st.empsAdmin = r; drawEmpsAdmin(); }).catch(function (e) {
+    $('#e_alist').innerHTML = '<div class="msg err">' + esc(e.message) + (/list|قائمة|404|itemNotFound/i.test(e.message) ? ' · افتح صفحة الإعداد ?s=setup واكبس إنشاء القوائم.' : '') + '</div>';
+  });
+}
+function drawEmpsAdmin() {
+  const r = st.empsAdmin; if (!r) return;
+  const q = $('#e_aq').value.trim(), act = r.emps.filter(function (e) { return e.active; });
+  $('#e_cnt').textContent = act.length;
+  const rows = act.filter(function (e) { return !q || (e.name + ' ' + e.no + ' ' + e.dept).indexOf(q) >= 0; });
+  $('#e_alist').innerHTML = rows.length ? '<table class="t"><thead><tr><th>الاسم</th><th>الرقم</th><th>القسم</th><th>الدوام</th><th></th></tr></thead><tbody>' + rows.map(function (e) {
+    return '<tr><td>' + esc(e.name) + '</td><td>' + esc(e.no) + '</td><td>' + esc(e.dept) + '</td><td>' + esc(e.type) + '</td>' +
+      '<td><button class="btn small" data-estop="' + esc(e.id) + '" style="background:#f6dcdc;color:#8a1c1c">إيقاف</button></td></tr>';
+  }).join('') + '</tbody></table>' : '<div class="empty">' + (act.length ? 'لا توجد نتائج' : 'ما في موظفين لسا. الصقهم بالخانة اللي جنب.') + '</div>';
+  $$('[data-estop]').forEach(function (b) {
+    b.onclick = function () {
+      const e = act.filter(function (x) { return x.id === b.dataset.estop; })[0];
+      if (!confirm('إيقاف «' + e.name + '»؟ بيختفي من شاشة البوابة، وسجلاته القديمة بتضل بالتقارير.')) return;
+      b.disabled = true;
+      api('deleteEmp', null, e.id).then(function () { toast('تم الإيقاف'); loadEmpsAdmin(); }).catch(function (er) { b.disabled = false; handleErr(er); });
+    };
   });
 }
 
@@ -864,7 +1120,14 @@ function renderManagerShell() {
       '<textarea id="o_text" rows="12" style="width:100%;padding:12px;border:2px solid var(--line);border-radius:10px;font-size:17px;font-family:inherit" placeholder="اسم في كل سطر"></textarea>' +
       '<button class="btn wide" id="o_add" style="margin-top:10px">إضافة</button></div>' +
       '<div class="mpanel"><h2>الموجود حالياً</h2><div class="fbar"><select id="o_filter" style="padding:10px;border:2px solid var(--line);border-radius:10px"></select>' +
-      '<input id="o_q" placeholder="بحث" autocomplete="off"></div><div id="o_list"><div class="empty">جارٍ التحميل…</div></div></div></div></section></main>' +
+      '<input id="o_q" placeholder="بحث" autocomplete="off"></div><div id="o_list"><div class="empty">جارٍ التحميل…</div></div></div></div>' +
+      '<div class="mrow"><div class="mpanel"><h2>الموظفين · إضافة</h2>' +
+      '<p class="sub">كل موظف بسطر: <b>الاسم، الرقم الوظيفي، القسم، نوع الدوام</b>. نوع الدوام: شركة أو أمن أو صيانة (إذا فاضي بيصير شركة). بتقدر تلصق 4 أعمدة من Excel مباشرة.</p>' +
+      '<textarea id="e_text" rows="8" style="width:100%;padding:12px;border:2px solid var(--line);border-radius:10px;font-size:17px;font-family:inherit" placeholder="أحمد خالد، 1023، الأمن، أمن"></textarea>' +
+      '<button class="btn wide" id="e_add" style="margin-top:10px">إضافة الموظفين</button>' +
+      '<p class="sub" style="margin-top:10px">أوقات الدوام والورديات بتتعدل من قائمة الإعدادات على SharePoint (GateSettings).</p></div>' +
+      '<div class="mpanel"><h2>الموظفين الحاليين <span class="count" id="e_cnt">0</span></h2><div class="fbar"><input id="e_aq" placeholder="بحث" autocomplete="off"></div><div id="e_alist"><div class="empty">جارٍ التحميل…</div></div></div></div>' +
+      '</section></main>' +
     '<datalist id="dl_r_c">' + ((st.cfg && st.cfg.customers) || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>';
   $$('[data-mt]').forEach(function (b) {
     b.onclick = function () {
@@ -874,7 +1137,7 @@ function renderManagerShell() {
       $('#paneSearch').classList.toggle('hidden', b.dataset.mt !== 'search');
       $('#paneReports').classList.toggle('hidden', b.dataset.mt !== 'reports');
       $('#paneLists').classList.toggle('hidden', b.dataset.mt !== 'lists');
-      if (b.dataset.mt === 'lists') loadOptions();
+      if (b.dataset.mt === 'lists') { loadOptions(); loadEmpsAdmin(); }
     };
   });
   $$('[data-f]').forEach(function (b) {
@@ -909,6 +1172,7 @@ function renderManagerShell() {
   $('#o_add').onclick = function () {
     const btn = this; btn.disabled = true;
     api('addOptions', null, $('#o_kind').value, $('#o_text').value).then(function (r) {
+      if ($('#o_kind').value === 'قسم') loadEmpsAdmin();
       btn.disabled = false; $('#o_text').value = '';
       toast('تمت إضافة ' + r.added + (r.dup ? ' (وتجاهل ' + r.dup + ' مكرر)' : ''));
       $('#o_filter').value = $('#o_kind').value; loadOptions();
@@ -931,7 +1195,8 @@ function renderManager() {
   if (A) $('#m_archmsg').innerHTML = '<b>أرشيف:</b> الحالة كما كانت بنهاية يوم ' + d.archive.split('-').reverse().join('/') + ' (11:59 م)';
   else if ($('#m_archmsg').textContent !== 'جارٍ التحميل…') $('#m_archmsg').textContent = '';
   $('#m_kpis').innerHTML = [[k.inside, A ? 'داخل الموقع بنهاية اليوم' : 'داخل الموقع'], [k.waiting, 'بانتظار / بالطريق', k.waiting > 0], [k.onRamp, 'على الرمبات'],
-    [k.done, 'جاهزة للخروج'], [k.arrived, 'وصلت ' + DAY], [k.exited, 'خرجت ' + DAY]].map(function (x) {
+    [k.done, 'جاهزة للخروج'], [k.arrived, 'وصلت ' + DAY], [k.exited, 'خرجت ' + DAY], [k.noop || 0, 'بدون عملية ' + DAY, k.noop > 0],
+    [k.guests || 0, A ? 'زوار بنهاية اليوم' : 'زوار داخل الموقع']].concat(A ? [] : [[(k.present || 0) + (k.empTotal ? ' / ' + k.empTotal : ''), 'موظفين متواجدين']]).map(function (x) {
     return '<div class="kpi' + (x[2] ? ' hot' : '') + '"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>';
   }).join('');
   $('#m_acount').textContent = d.alerts.length;
@@ -1040,6 +1305,7 @@ function renderVisitCard() {
     row('الغاية', esc(v.purpose)) + row('الصنف الرئيسي', esc(v.category)) + row('الهنجر عند الدخول', esc(v.firstName)) +
     row('ملاحظات', esc(v.notes) || '—') + row('وقت الوصول', dt(v.arrival) + by(v.arrivalBy)) +
     row('وقت الخروج', v.exit ? dt(v.exit) + by(v.exitBy) : 'داخل الموقع') +
+    (v.noop ? row('بدون عملية', '<span class="noop-b">' + esc(v.noop) + '</span>' + (v.noopNote ? ' · ' + esc(v.noopNote) : '')) : '') +
     row('المدة الكلية داخل الموقع', fm(Math.round(((v.exit || nowMs()) - v.arrival) / 60000)) + (v.exit ? '' : ' حتى الآن')) + '</table></div>';
   let prev = v.arrival;
   v.stops.forEach(function (s, i) {
@@ -1049,11 +1315,12 @@ function renderVisitCard() {
       row(i === 0 ? 'الانتظار قبل الرمبة' : 'التنقل من المحطة السابقة', fm(Math.round((s.park - prev) / 60000))) +
       row('وقت المغادرة', s.depart ? dt(s.depart) + by(s.departBy) : 'ما زالت على الرمبة') +
       row('المدة على الرمبة', fm(Math.round(((s.depart || nowMs()) - s.park) / 60000)) + (s.depart ? '' : ' حتى الآن')) +
-      row('الوجهة بعد الرمبة', esc(s.next) || '—') + '</table>' +
+      row('الوجهة بعد الرمبة', esc(s.next) || '—') +
+      (s.noop ? row('بدون عملية', '<span class="noop-b">' + esc(s.noop) + '</span>' + (s.noopNote ? ' · ' + esc(s.noopNote) : '')) : '') + '</table>' +
       (s.lines.length ? '<table class="t"><tr><th>الغرفة</th><th>العدد</th><th>النوع</th><th>الحركة</th></tr>' + s.lines.map(function (l) {
         return '<tr><td>' + esc(l.room) + '</td><td>' + l.qty + '</td><td>' + esc(l.unit) + '</td><td>' + esc(l.move) + '</td></tr>';
       }).join('') + '<tr class="rep-total"><td>المجموع</td><td colspan="3">' + esc(sumLines(s.lines)) + '</td></tr></table>'
-        : '<p class="sub">' + (s.depart ? 'لا توجد كميات مسجّلة' : 'الكميات تُسجَّل عند المغادرة') + '</p>') + '</div>';
+        : '<p class="sub">' + (s.noop ? 'غادرت بدون عملية' : s.depart ? 'لا توجد كميات مسجّلة' : 'الكميات تُسجَّل عند المغادرة') + '</p>') + '</div>';
     if (s.depart) prev = s.depart;
   });
   if (!v.stops.length) html += '<div class="vsec"><h3>الأمن الداخلي</h3><p class="sub">لا توجد محطات مسجّلة لهذه الزيارة.</p></div>';
