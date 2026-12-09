@@ -428,7 +428,7 @@ function decorate() {
   const h = $('header.top');
   if (!h || !st.user || $('#who')) return;
   h.insertAdjacentHTML('beforeend', '<div class="hact" id="who">' +
-    ((st.user.role === 'admin' || st.user.role === 'viewer') ? '<a class="hbtn portal" href="https://yas53r.github.io/">▦ أنظمة مونة</a>' : '') +
+    ((st.user.role === 'admin' || st.user.role === 'viewer') ? '<a class="hbtn portal" href="/">▦ أنظمة مونة</a>' : '') +
     (st.user.role === 'admin' && BOOT.screen ? '<a class="hbtn ghost" href="' + esc(url('')) + '">الشاشات</a>' : '') +
     '<span class="uchip"><i>' + esc((st.user.name || st.user.email || '?').trim().charAt(0).toUpperCase()) + '</i>' + esc(st.user.name || st.user.email) + '</span>' +
     '<button class="hbtn ghost" id="signout">⏻ تسجيل الخروج</button></div>');
