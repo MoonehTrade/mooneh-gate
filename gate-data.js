@@ -1763,8 +1763,26 @@
     return true;
   }
 
+  // ===================== إعدادات الإيميلات =====================
+  async function getMailCfg() {
+    need(['manager']); settingsCache = null;
+    const s = await settings(), us = await items('users');
+    return { settings: s, me: user.email, users: us.map(function (u) { return { email: String(u.Title || '').toLowerCase(), name: String(u.FullName || '') }; }) };
+  }
+  async function saveMailCfg(map) {
+    need(['manager']);
+    const cur = {}; (await items('settings')).forEach(function (r) { cur[String(r.Title || '').trim()] = r; });
+    for (const k of Object.keys(map)) {
+      if (k.indexOf('إيميل · ') !== 0) continue;
+      const v = String(map[k] == null ? '' : map[k]);
+      if (cur[k]) { if (String(cur[k].Value || '') !== v) await update('settings', cur[k].id, { Value: v }); } else await create('settings', { Title: k, Value: v });
+    }
+    settingsCache = null;
+    return true;
+  }
+
   window.GateData = {
-    init: init, signOut: signOut, user: function () { return user; }, roles: ROLES,
+    init: init, signOut: signOut, getMailCfg: getMailCfg, saveMailCfg: saveMailCfg, user: function () { return user; }, roles: ROLES,
     getConfig: getConfig, registerArrival: registerArrival, getGateState: getGateState, registerExit: registerExit,
     getHangarState: getHangarState, park: park, cancelPark: cancelPark, getDepartInfo: getDepartInfo, depart: depart,
     getManagerState: getManagerState, searchVisits: searchVisits, getVisit: getVisit, updateVisit: updateVisit, updateStop: updateStop,
