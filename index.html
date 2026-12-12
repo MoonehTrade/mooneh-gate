@@ -290,7 +290,7 @@
   .msg.warnbox { background: #fdf0d5; color: #7a4d00; border: 1px solid #f2b84b; border-radius: 4px; padding: 8px 10px; margin: 8px 0; }
   .chips.rsn .chip { font-size: 15px; }
   .noop-b { display: inline-block; background: #fdf0d5; color: #7a4d00; border: 1px solid #f2b84b; border-radius: 4px; padding: 1px 8px; font-size: 14px; font-weight: 600; }
-  body.viewer .editbtn, body.viewer #mAddS, body.viewer [data-mt="lists"], body.viewer [data-mt="mail"] { display: none !important; }
+  body.viewer .editbtn, body.viewer #mAddS, body.viewer [data-mt="lists"], body.viewer [data-mt="mail"], body.notadmin [data-mt="mail"] { display: none !important; }
   .fchip { border: 1px solid #bbb; border-radius: 3px; }
   .fchip.on { background: var(--accent); border-color: var(--accent); }
   .mstats div { background: #f5f5f5; border-radius: 4px; }
@@ -550,7 +550,7 @@
   };
 })();
 </script>
-<script src="gate-data.js?v=13"></script>
+<script src="gate-data.js?v=14"></script>
 <script>
 const P = new URLSearchParams(location.search);
 const BOOT = {
@@ -1297,6 +1297,7 @@ function drawOptions() {
 
 function renderManagerShell() {
   document.body.classList.toggle('viewer', isViewer());
+  document.body.classList.toggle('notadmin', !st.user || st.user.role !== 'admin');
   st.mFilter = 'all'; st.mSearch = ''; st.mDay = '';
   $('#app').innerHTML =
     '<header class="top"><div class="brand"><h1>' + (isViewer() ? 'الإدارة' : 'مدير الأمن') + ' · لوحة المتابعة</h1><small>مونة · حركة المركبات · تتحدث تلقائياً</small></div>' +

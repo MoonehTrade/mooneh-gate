@@ -1765,12 +1765,12 @@
 
   // ===================== إعدادات الإيميلات =====================
   async function getMailCfg() {
-    need(['manager']); settingsCache = null;
+    need([]); settingsCache = null;
     const s = await settings(), us = await items('users');
     return { settings: s, me: user.email, users: us.map(function (u) { return { email: String(u.Title || '').toLowerCase(), name: String(u.FullName || '') }; }) };
   }
   async function saveMailCfg(map) {
-    need(['manager']);
+    need([]);
     const cur = {}; (await items('settings')).forEach(function (r) { cur[String(r.Title || '').trim()] = r; });
     for (const k of Object.keys(map)) {
       if (k.indexOf('إيميل · ') !== 0) continue;
