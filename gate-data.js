@@ -397,7 +397,7 @@
     d = d || {};
     const p = plate(d.plate), driver = txt(d.driver, 60), customer = txt(d.customer, 80), category = txt(d.category, 60);
     const purpose = txt(d.purpose, 30), notes = txt(d.notes, 200);
-    if (!p) throw new Error('رقم السيارة مطلوب.');
+    if (!p) throw new Error('رقم المركبة مطلوب.');
     if (!driver) throw new Error('اسم السائق مطلوب.');
     if (!customer) throw new Error('العميل مطلوب.');
     if (PURPOSES.indexOf(purpose) < 0) throw new Error('اختر الغاية.');
@@ -405,7 +405,7 @@
     const h = hangar(d.hangar);
     if (purpose === TRANSFER && !h.full) throw new Error('النقل الداخلي متاح فقط بين مونة 1 و3 و4.');
     const dup = (await openVisits()).some(function (v) { return plate(v.Title) === p; });
-    if (dup) throw new Error('السيارة ' + p + ' مسجّلة داخل الموقع ولم يُسجَّل خروجها.');
+    if (dup) throw new Error('المركبة ' + p + ' مسجّلة داخل الموقع ولم يُسجَّل خروجها.');
     const v = await create('visits', { Title: p, Driver: driver, Customer: customer, FirstHangar: h.id, Purpose: purpose, Category: category,
       Notes: notes, Arrival: iso(Date.now()), Status: 'IN', Loc: (h.full ? 'W|' : 'G|') + h.id, ArrivalBy: user.email });
     await log('وصول', 'V-' + v.id + ' · ' + p + ' · ' + h.name, v.id);
@@ -442,14 +442,14 @@
     await openCheck();
     const v = await item('visits', visitId);
     if (!v) throw new Error('الزيارة غير موجودة.');
-    if (v.Status !== 'IN') throw new Error('هذه السيارة مسجّل خروجها مسبقاً.');
+    if (v.Status !== 'IN') throw new Error('هذه المركبة مسجّل خروجها مسبقاً.');
     const k = kind(v.Loc), p = String(v.Loc).split('|');
     if (!force) {
-      if (k === 'R') return { needConfirm: true, message: 'السيارة ما زالت مسجّلة على رمبة ' + p[2] + ' في ' + hName(p[1]) + '. هل تريد تسجيل خروجها؟' };
+      if (k === 'R') return { needConfirm: true, message: 'المركبة ما زالت مسجّلة على رمبة ' + p[2] + ' في ' + hName(p[1]) + '. هل تريد تسجيل خروجها؟' };
       if (k === 'W') {
         const had = (await visitStops(visitId)).length > 0;
-        return { needConfirm: true, message: had ? 'السيارة مسجّلة في الطريق إلى ' + hName(p[1]) + '. هل تريد تسجيل خروجها؟'
-          : 'السيارة لم تُسجَّل على أي رمبة في ' + hName(p[1]) + '. هل تريد تسجيل خروجها؟' };
+        return { needConfirm: true, message: had ? 'المركبة مسجّلة في الطريق إلى ' + hName(p[1]) + '. هل تريد تسجيل خروجها؟'
+          : 'المركبة لم تُسجَّل على أي رمبة في ' + hName(p[1]) + '. هل تريد تسجيل خروجها؟' };
       }
     }
     let nr = null;
@@ -463,7 +463,7 @@
       if (s && s.Open === 'Y') await update('stops', s.id, { Depart: now, Next: 'خروج (سُجّل من البوابة)', Open: 'N', DepartBy: user.email });
     }
     await update('visits', v.id, Object.assign({ Exit: now, Status: 'OUT', Loc: 'X', ExitBy: user.email }, nr ? { NoOp: nr.reason, NoOpNote: nr.note } : {}));
-    await log(force ? 'خروج (بتأكيد)' : 'خروج', 'V-' + v.id + ' · ' + v.Title + (nr ? ' · بدون عملية: ' + nr.reason + (nr.note ? ' (' + nr.note + ')' : '') : ''), v.id);
+    await log(force ? 'خروج (مع تأكيد)' : 'خروج', 'V-' + v.id + ' · ' + v.Title + (nr ? ' · بدون عملية: ' + nr.reason + (nr.note ? ' (' + nr.note + ')' : '') : ''), v.id);
     return { ok: true, plate: String(v.Title) };
   }
 
@@ -502,7 +502,7 @@
     ramp = Number(ramp);
     if (!(ramp >= 1 && ramp <= h.ramps)) throw new Error('رقم الرمبة غير صحيح.');
     const v = await item('visits', visitId);
-    if (!v || v.Status !== 'IN' || String(v.Loc) !== 'W|' + h.id) throw new Error('السيارة لم تعد في قائمة الانتظار. حدّث الشاشة.');
+    if (!v || v.Status !== 'IN' || String(v.Loc) !== 'W|' + h.id) throw new Error('المركبة لم تعد في قائمة الانتظار. حدّث الشاشة.');
     const busy = await items('stops', F('Hangar') + ' eq ' + h.id + ' and ' + F('Open') + " eq 'Y'");
     if (busy.some(function (s) { return Number(s.Ramp) === ramp; })) throw new Error('الرمبة ' + ramp + ' مشغولة.');
     const prev = (await visitStops(visitId)).pop();
@@ -526,7 +526,7 @@
 
   async function getDepartInfo(_, stopId) {
     const s = await item('stops', stopId);
-    if (!s || s.Open !== 'Y') throw new Error('هذه السيارة لم تعد على الرمبة. حدّث الشاشة.');
+    if (!s || s.Open !== 'Y') throw new Error('هذه المركبة لم تعد على الرمبة. حدّث الشاشة.');
     needHangar(s.Hangar);
     const v = await item('visits', s.VisitId);
     const vs = await visitStops(s.VisitId);
@@ -545,7 +545,7 @@
   async function depart(_, stopId, d) {
     d = d || {};
     const s = await item('stops', stopId);
-    if (!s || s.Open !== 'Y') throw new Error('هذه السيارة لم تعد على الرمبة. حدّث الشاشة.');
+    if (!s || s.Open !== 'Y') throw new Error('هذه المركبة لم تعد على الرمبة. حدّث الشاشة.');
     needHangar(s.Hangar);
     await openCheck();
     const v = await item('visits', s.VisitId);
@@ -573,7 +573,7 @@
   }
 
   // ---------- مدير الأمن: المتابعة ----------
-  // الحالة كما كانت بنهاية يوم سابق (الأرشيف)
+  // الحالة كما كانت في نهاية يوم سابق (الأرشيف)
   function locAt(v, vs) {
     const last = vs[vs.length - 1];
     if (last && last.Open === 'Y') return 'R|' + last.Hangar + '|' + last.Ramp + '|' + last.id;
@@ -732,7 +732,7 @@
 
   // ---------- مدير الأمن: البحث وبطاقة الزيارة ----------
   // ---------- جدول الحركة المفصّل (سطر لكل حركة) ----------
-  const MOVE_COLS = ['السيارة', 'السائق', 'العميل', 'الغاية', 'الصنف', 'الهنجر', 'رقم الرمبة', 'الحركة', 'الوحدة', 'العدد',
+  const MOVE_COLS = ['المركبة', 'السائق', 'العميل', 'الغاية', 'الصنف', 'الهنجر', 'رقم الرمبة', 'الحركة', 'الوحدة', 'العدد',
     'تاريخ الوصول', 'وقت الوصول', 'تاريخ الخروج', 'وقت الخروج', 'المدة', 'السبب'];
   function dDate(v) { if (!v) return ''; const d = new Date(v); return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear(); }
   function tAm(v) { if (!v) return ''; const d = new Date(v), h = d.getHours(); return (h % 12 || 12) + ':' + pad(d.getMinutes()) + ' ' + (h < 12 ? 'AM' : 'PM'); }
@@ -815,7 +815,7 @@
     if (!v) throw new Error('الزيارة غير موجودة.');
     const nv = { plate: plate(d.plate), driver: txt(d.driver, 60), customer: txt(d.customer, 80), purpose: txt(d.purpose, 30),
       category: txt(d.category, 60), notes: txt(d.notes, 200), arrival: parseLocal(d.arrival, 'وقت الوصول'), exit: parseLocal(d.exit, 'وقت الخروج') };
-    if (!nv.plate || !nv.driver || !nv.customer || !nv.category) throw new Error('رقم السيارة والسائق والعميل والصنف مطلوبة.');
+    if (!nv.plate || !nv.driver || !nv.customer || !nv.category) throw new Error('رقم المركبة والسائق والعميل والصنف مطلوبة.');
     if (PURPOSES.indexOf(nv.purpose) < 0) throw new Error('الغاية غير صحيحة.');
     if (nv.purpose === TRANSFER && !hangar(v.FirstHangar).full) throw new Error('النقل الداخلي متاح فقط بين مونة 1 و3 و4.');
     if (!nv.arrival) throw new Error('وقت الوصول مطلوب.');
@@ -823,11 +823,11 @@
     if (nv.exit && nv.exit < nv.arrival) throw new Error('وقت الخروج قبل وقت الوصول.');
     if (nv.plate !== plate(v.Title) && v.Status === 'IN') {
       const dup = (await openVisits()).some(function (x) { return x.id !== v.id && plate(x.Title) === nv.plate; });
-      if (dup) throw new Error('يوجد سيارة أخرى بنفس الرقم داخل الموقع.');
+      if (dup) throw new Error('توجد مركبة أخرى بالرقم نفسه داخل الموقع.');
     }
-    const before = { 'رقم السيارة': v.Title, 'السائق': v.Driver || '', 'العميل': v.Customer || '', 'الغاية': v.Purpose, 'الصنف': v.Category || '',
+    const before = { 'رقم المركبة': v.Title, 'السائق': v.Driver || '', 'العميل': v.Customer || '', 'الغاية': v.Purpose, 'الصنف': v.Category || '',
       'ملاحظات': v.Notes || '', 'الوصول': show(v.Arrival), 'الخروج': v.Exit ? show(v.Exit) : '' };
-    const after = { 'رقم السيارة': nv.plate, 'السائق': nv.driver, 'العميل': nv.customer, 'الغاية': nv.purpose, 'الصنف': nv.category,
+    const after = { 'رقم المركبة': nv.plate, 'السائق': nv.driver, 'العميل': nv.customer, 'الغاية': nv.purpose, 'الصنف': nv.category,
       'ملاحظات': nv.notes, 'الوصول': full(nv.arrival), 'الخروج': nv.exit ? full(nv.exit) : '' };
     const changes = diff(before, after);
     if (!changes) return { ok: true, changed: false };
@@ -866,7 +866,7 @@
     const depT = parseLocal(d.depart, 'وقت المغادرة');
     const isOpen = s.Open === 'Y';
     if (!isOpen && !depT) throw new Error('لا يمكن مسح وقت المغادرة.');
-    if (isOpen && depT) throw new Error('السيارة ما زالت على الرمبة؛ المغادرة تُسجَّل من تابلت الهنجر.');
+    if (isOpen && depT) throw new Error('المركبة ما زالت على الرمبة؛ المغادرة تُسجَّل من تابلت الهنجر.');
     if (depT && depT < parkT) throw new Error('وقت المغادرة قبل وقت الاصطفاف.');
     if (ramp !== Number(s.Ramp) && isOpen) {
       const busy = await items('stops', F('Hangar') + ' eq ' + h.id + ' and ' + F('Open') + " eq 'Y'");
@@ -918,8 +918,8 @@
     const parkT = parseLocal(d.park, 'وقت الاصطفاف'), depT = parseLocal(d.depart, 'وقت المغادرة');
     if (!parkT || !depT) throw new Error('وقت الاصطفاف ووقت المغادرة مطلوبان.');
     if (depT < parkT) throw new Error('وقت المغادرة قبل وقت الاصطفاف.');
-    if (parkT.getTime() < ms(v.Arrival)) throw new Error('وقت الاصطفاف قبل وقت وصول السيارة.');
-    if (v.Exit && depT.getTime() > ms(v.Exit)) throw new Error('وقت المغادرة بعد وقت خروج السيارة.');
+    if (parkT.getTime() < ms(v.Arrival)) throw new Error('وقت الاصطفاف قبل وقت وصول المركبة.');
+    if (v.Exit && depT.getTime() > ms(v.Exit)) throw new Error('وقت المغادرة بعد وقت خروج المركبة.');
     const o = await options();
     const lines = cleanLines(d.lines, o.units, null);
     const nextName = d.next && d.next !== 'exit' ? hName(d.next) : 'خروج';
@@ -944,7 +944,7 @@
     { id: 'edits', name: 'سجل تعديلات مدير الأمن' }, { id: 'noop', name: 'الزيارات بدون عملية' }, { id: 'guests', name: 'سجل الزوار' },
     { id: 'attday', name: 'كشف الدوام اليومي' }, { id: 'attmonth', name: 'ملخص دوام الموظفين للفترة' },
     { id: 'attpay', name: 'كشف الشهر للرواتب' }, { id: 'absence', name: 'الغياب' }, { id: 'latefreq', name: 'التأخير المتكرر' },
-    { id: 'workleave', name: 'مغادرات العمل' }, { id: 'attdept', name: 'الحضور حسب القسم' }, { id: 'attaudit', name: 'حالات بدها مراجعة (الدوام)' },
+    { id: 'workleave', name: 'مغادرات العمل' }, { id: 'attdept', name: 'الحضور حسب القسم' }, { id: 'attaudit', name: 'حالات تحتاج إلى مراجعة (الدوام)' },
     { id: 'gsum', name: 'ملخص الزوار حسب القسم والمسؤول' }, { id: 'gfreq', name: 'الجهات المتكررة' }, { id: 'glong', name: 'زيارات طويلة أو بدون خروج' },
     { id: 'gpeak', name: 'أوقات الذروة للزوار' }, { id: 'attedits', name: 'سجل تعديلات الدوام والزوار' }
   ];
@@ -1068,7 +1068,7 @@
         break;
       }
       case 'transfers':
-        out.columns = ['السيارة', 'العميل', 'المسار', 'الكميات', 'وقت التنقل', 'الوصول', 'الخروج'];
+        out.columns = ['المركبة', 'العميل', 'المسار', 'الكميات', 'وقت التنقل', 'الوصول', 'الخروج'];
         vlist.filter(function (v) { return v.Purpose === TRANSFER; }).forEach(function (v) {
           const vs = sByV[v.id] || [], tr = [];
           for (let i = 1; i < vs.length; i++) if (vs[i - 1].Depart) tr.push(minsBetween(ms(vs[i - 1].Depart), ms(vs[i].Park)));
@@ -1088,7 +1088,7 @@
         break;
       }
       case 'audit':
-        out.columns = ['السيارة', 'العميل', 'الوصول', 'الملاحظة'];
+        out.columns = ['المركبة', 'العميل', 'الوصول', 'الملاحظة'];
         vlist.forEach(function (v) {
           const vs = sByV[v.id] || [], is = [];
           if (hangar(v.FirstHangar).full && !vs.length && v.Exit) is.push('خرجت بدون أي محطة مسجّلة');
@@ -1111,7 +1111,7 @@
           .forEach(function (r) { out.rows.push([dm(r.Time), r.By, r.Title, r.Details]); });
         break;
       case 'noop': {
-        out.columns = ['التاريخ', 'السيارة', 'العميل', 'الغاية', 'المرحلة', 'الهنجر', 'السبب', 'ملاحظة'];
+        out.columns = ['التاريخ', 'المركبة', 'العميل', 'الغاية', 'المرحلة', 'الهنجر', 'السبب', 'ملاحظة'];
         const byR = {}, byC = {};
         vlist.forEach(function (v) {
           const vs = (sByV[v.id] || []).filter(function (x) { return x.NoOp && (!hf || Number(x.Hangar) === hf); });
@@ -1123,7 +1123,7 @@
         break;
       }
       case 'guests': {
-        out.columns = ['الزائر', 'الجهة', 'القسم', 'المسؤول', 'سبب الزيارة', 'السيارة', 'المرافقين', 'تاريخ الدخول', 'وقت الدخول', 'تاريخ الخروج', 'وقت الخروج', 'المدة'];
+        out.columns = ['الزائر', 'الجهة', 'القسم', 'المسؤول', 'سبب الزيارة', 'المركبة', 'المرافقين', 'تاريخ الدخول', 'وقت الدخول', 'تاريخ الخروج', 'وقت الخروج', 'المدة'];
         const gs = (await safeItems('guests', rng('In'))).filter(function (g) { return !cq || (String(g.Title) + ' ' + g.Company + ' ' + g.Dept + ' ' + g.Host).indexOf(cq) >= 0; })
           .sort(function (x, y) { return ms(x.In) - ms(y.In); });
         const byD = {};
@@ -1165,7 +1165,7 @@
           });
           out.totals = ['المجموع: ' + out.rows.length + ' موظف'];
         }
-        out.note = (out.note ? out.note + '  |  ' : '') + 'المغادرة والتأخير على حساب الموظف، ومغادرة العمل لمهمة شغل.';
+        out.note = (out.note ? out.note + '  |  ' : '') + 'المغادرة والتأخير على حساب الموظف، ومغادرة العمل لمهمة عمل.';
         break;
       }
       case 'attpay': case 'absence': case 'latefreq': case 'workleave': case 'attdept': case 'attaudit': {
@@ -1185,7 +1185,7 @@
         };
         const emps = A.emps.filter(flt);
         if (type === 'attpay') {
-          if (days.length > 31) throw new Error('كشف الرواتب لشهر واحد بالكثير. اختار فترة 31 يوم أو أقل.');
+          if (days.length > 31) throw new Error('كشف الرواتب لشهر واحد كحد أقصى. اختر فترة 31 يوماً أو أقل.');
           out.columns = ['الموظف', 'الرقم', 'القسم'].concat(days.map(function (d) { return d.slice(8) + '/' + d.slice(5, 7); }), ['حضور', 'غياب', 'عطل', 'مرات التأخير', 'التأخير', 'المغادرة', 'مغادرة العمل', 'ساعات التواجد']);
           emps.forEach(function (e) {
             let pr = 0, ab = 0, of = 0, nl = 0, l = 0, m = 0, w = 0, p = 0;
@@ -1194,7 +1194,7 @@
             out.rows.push([e.name, e.no, e.dept].concat(cells, [pr, ab, of, nl, fmtMins(l), fmtMins(m), fmtMins(w), fmtMins(p)]));
           });
           out.totals = ['المجموع: ' + emps.length + ' موظف'];
-          out.note = '✓ حضر · ت حضر متأخر · ✗ غاب · ع عطلة (' + off.label + '، العطل الرسمية، أو اليوم اللي بعد وردية ليلية للأمن والصيانة).';
+          out.note = '✓ حضر · ت حضر متأخر · ✗ غاب · ع عطلة (' + off.label + '، العطل الرسمية، أو اليوم التالي لوردية ليلية للأمن والصيانة).';
           out.wide = true;
         } else if (type === 'absence') {
           out.columns = ['الموظف', 'الرقم', 'القسم', 'نوع الدوام', 'أيام الغياب', 'التواريخ'];
@@ -1205,7 +1205,7 @@
           const ordA = out.rows.map(function (r, i) { return i; }).sort(function (a, b) { return out.rows[b][4] - out.rows[a][4]; });
           out.rows = ordA.map(function (i) { return out.rows[i]; }); if (out.ids) out.ids = ordA.map(function (i) { return out.ids[i]; });
           out.totals = ['المجموع: ' + out.rows.length + ' موظف غاب · ' + out.rows.reduce(function (a, r) { return a + r[4]; }, 0) + ' يوم غياب'];
-          out.note = 'الغياب = يوم دوام ما في فيه أي دخول. ما بينحسب: ' + off.label + '، العطل الرسمية، اليوم اللي بعد وردية ليلية، والأيام قبل إضافة الموظف.';
+          out.note = 'الغياب = يوم دوام لا يوجد فيه أي دخول. لا يُحتسب: ' + off.label + '، العطل الرسمية، اليوم التالي لوردية ليلية، والأيام السابقة لإضافة الموظف.';
           out.idKind = 'emp';
         } else if (type === 'latefreq') {
           out.columns = ['الموظف', 'الرقم', 'القسم', 'مرات التأخير', 'مجموع التأخير', 'متوسط التأخير', 'أطول تأخير', 'الأيام'];
@@ -1221,14 +1221,14 @@
           out.totals = ['المجموع: ' + out.rows.length + ' موظف تأخر'];
           out.idKind = 'emp';
         } else if (type === 'workleave') {
-          out.columns = ['اليوم', 'الموظف', 'القسم', 'خرج', 'رجع', 'المدة', 'ملاحظة'];
+          out.columns = ['اليوم', 'الموظف', 'القسم', 'خرج', 'عاد', 'المدة', 'ملاحظة'];
           let tot = 0;
           emps.forEach(function (e) { (byE[e.id] || []).forEach(function (r) {
             r.recs.forEach(function (x, i) {
               if (x.Kind !== 'خروج' || x.Reason !== 'مغادرة عمل') return;
               const nx = r.recs[i + 1], t = ms(x.Time), b = nx && nx.Kind === 'دخول' ? ms(nx.Time) : 0;
               const mins = b ? minsBetween(t, b) : 0; tot += mins;
-              out.rows.push([r.day.split('-').reverse().join('/'), e.name, e.dept, t12(t), b ? t12(b) : 'ما رجع', b ? fmtMins(mins) : '—', String(x.Note || '')]);
+              out.rows.push([r.day.split('-').reverse().join('/'), e.name, e.dept, t12(t), b ? t12(b) : 'لم يعد', b ? fmtMins(mins) : '—', String(x.Note || '')]);
               (out.ids = out.ids || []).push(e.id);
             });
           }); });
@@ -1253,12 +1253,12 @@
             const is = [], w = shiftWin(e.type, { shift: r.shift, day: r.day }, C);
             for (let i = 1; i < r.recs.length; i++) if (r.recs[i].Kind === r.recs[i - 1].Kind) is.push(r.recs[i].Kind + ' مكرر الساعة ' + t12(ms(r.recs[i].Time)));
             if (r.recs[0].Kind === 'خروج') is.push('خروج بدون دخول قبله');
-            if (r.open && nowT > w.end + 2 * 3600000) is.push('ما سجّل خروج (انتهت الوردية ' + t12(w.end) + ')');
-            if (r.present > 16 * 60) is.push('تواجد ' + fmtMins(r.present) + ' بوردية وحدة');
+            if (r.open && nowT > w.end + 2 * 3600000) is.push('لم يسجّل خروجاً (انتهت الوردية ' + t12(w.end) + ')');
+            if (r.present > 16 * 60) is.push('تواجد ' + fmtMins(r.present) + ' في وردية واحدة');
             is.forEach(function (x) { out.rows.push([r.day.split('-').reverse().join('/'), e.name, e.dept, r.shift, x]); (out.ids = out.ids || []).push(e.id); });
           }); });
           out.totals = ['المجموع: ' + out.rows.length + ' حالة'];
-          out.note = 'اكبس على السطر لفتح حركات الموظف وتصحيحها.';
+          out.note = 'اضغط على السطر لفتح حركات الموظف وتصحيحها.';
           out.idKind = 'emp';
         }
         break;
@@ -1293,16 +1293,16 @@
           const nowT = Date.now();
           gs.sort(function (a, b) { return ms(a.In) - ms(b.In); }).forEach(function (x) {
             const tin = ms(x.In), endT = dayStart(dayKey(tin)) + T2.end * 60000, d = x.Out ? minsBetween(tin, ms(x.Out)) : minsBetween(tin, nowT), is = [];
-            if (!x.Out && dayKey(tin) < localDay(nowT)) is.push('ما سجّل خروج');
-            else if (!x.Out && nowT > endT) is.push('لسا داخل بعد نهاية الدوام');
+            if (!x.Out && dayKey(tin) < localDay(nowT)) is.push('لم يسجّل خروجاً');
+            else if (!x.Out && nowT > endT) is.push('ما زال داخل الموقع بعد نهاية الدوام');
             if (d > longH * 60) is.push('أطول من ' + longH + ' ساعات');
-            if (x.Out && ms(x.Out) > endT) is.push('طلع بعد نهاية الدوام');
+            if (x.Out && ms(x.Out) > endT) is.push('خرج بعد نهاية الدوام');
             if (!is.length) return;
             out.rows.push([String(x.Title), x.Company || '', x.Dept || '', x.Host || '', dm(tin), x.Out ? dm(x.Out) : 'داخل الموقع', fmtMins(d), is.join(' · ')]);
             (out.ids = out.ids || []).push(String(x.id));
           });
           out.totals = ['المجموع: ' + out.rows.length + ' حالة'];
-          out.note = 'الزيارة الطويلة = أكثر من ' + longH + ' ساعات (بتتغير من الإعدادات). اكبس على السطر لتصحيح الخروج.';
+          out.note = 'الزيارة الطويلة = أكثر من ' + longH + ' ساعات (تُعدَّل من الإعدادات). اضغط على السطر لتصحيح الخروج.';
           out.idKind = 'guest';
         } else {
           out.columns = ['الساعة', 'عدد الزوار', 'المتوسط اليومي'];
@@ -1476,7 +1476,7 @@
   }
   function cleanAtt(d) {
     const kind = d.kind === 'خروج' ? 'خروج' : d.kind === 'دخول' ? 'دخول' : '';
-    if (!kind) throw new Error('اختار نوع الحركة.');
+    if (!kind) throw new Error('اختر نوع الحركة.');
     const reason = ATT_REASONS.indexOf(d.reason) >= 0 ? d.reason : '';
     return { kind: kind, reason: reason, note: txt(d.note, 120) };
   }
@@ -1497,7 +1497,7 @@
     const f = attFields(e, c.kind, t, c.reason, c.note, C, lastIn);
     if (old) {
       await update('attend', old.id, f);
-      await log('تعديل حركة موظف', e.name + ' · كانت ' + old.Kind + ' ' + dm(old.Time) + (old.Reason ? ' (' + old.Reason + ')' : '') + ' ← صارت ' + c.kind + ' ' + dm(t) + (c.reason ? ' (' + c.reason + ')' : '') + ' · السبب: ' + why);
+      await log('تعديل حركة موظف', e.name + ' · كانت ' + old.Kind + ' ' + dm(old.Time) + (old.Reason ? ' (' + old.Reason + ')' : '') + ' ← أصبحت ' + c.kind + ' ' + dm(t) + (c.reason ? ' (' + c.reason + ')' : '') + ' · السبب: ' + why);
     } else {
       await create('attend', Object.assign({ Title: e.name, EmpId: Number(e.id), EmpNo: e.no, Dept: e.dept, By: user.email }, f));
       await log('إضافة حركة موظف', e.name + ' · ' + c.kind + ' ' + dm(t) + (c.reason ? ' (' + c.reason + ')' : '') + ' · السبب: ' + why);
@@ -1533,7 +1533,7 @@
     const f = { Title: name, Company: txt(d.company, 80), Dept: txt(d.dept, 60), Host: txt(d.host, 60), Purpose: txt(d.purpose, 40), Plate: txt(d.plate, 20),
       Companions: Math.max(0, Math.min(50, Number(d.companions) || 0)), In: iso(tin), Out: tout ? iso(tout) : null, Status: tout ? 'OUT' : 'IN' };
     const ch = [];
-    [['Title', 'الاسم'], ['Company', 'الجهة'], ['Dept', 'القسم'], ['Host', 'المسؤول'], ['Purpose', 'السبب'], ['Plate', 'السيارة'], ['Companions', 'المرافقين']].forEach(function (k) {
+    [['Title', 'الاسم'], ['Company', 'الجهة'], ['Dept', 'القسم'], ['Host', 'المسؤول'], ['Purpose', 'السبب'], ['Plate', 'المركبة'], ['Companions', 'المرافقين']].forEach(function (k) {
       if (String(g[k[0]] == null ? '' : g[k[0]]) !== String(f[k[0]])) ch.push(k[1] + ': ' + (g[k[0]] || '—') + ' ← ' + (f[k[0]] || '—')); });
     if (ms(g.In) !== tin) ch.push('الدخول: ' + dm(g.In) + ' ← ' + dm(tin));
     if ((g.Out ? ms(g.Out) : 0) !== tout) ch.push('الخروج: ' + (g.Out ? dm(g.Out) : '—') + ' ← ' + (tout ? dm(tout) : '—'));
@@ -1648,7 +1648,7 @@
       add.push({ Title: c[0], EmpNo: c[1] || '', Dept: c[2] || '', ShiftType: type, Active: 'نعم' });
     });
     if (bad.length) throw new Error(bad.slice(0, 3).join(' · '));
-    if (!add.length && !revive.length) throw new Error(dup ? 'كل الأسماء موجودة من قبل.' : 'الصق الموظفين أولاً: الاسم، الرقم الوظيفي، القسم، نوع الدوام.');
+    if (!add.length && !revive.length) throw new Error(dup ? 'جميع الأسماء موجودة مسبقاً.' : 'الصق الموظفين أولاً: الاسم، الرقم الوظيفي، القسم، نوع الدوام.');
     if (add.length) await createMany('emps', add);
     for (let i = 0; i < revive.length; i++) await update('emps', revive[i], { Active: 'نعم' });
     await log('إضافة موظفين', add.length + ' موظف' + (revive.length ? ' · إعادة تفعيل ' + revive.length : ''));
@@ -1700,7 +1700,7 @@
       if (existing[kind + '|' + v] || seen[v]) { dup++; return; }
       seen[v] = 1; add.push({ Title: v, Kind: kind });
     });
-    if (!add.length) throw new Error(dup ? 'كل الأسماء موجودة من قبل.' : 'الصق الأسماء أولاً، كل اسم بسطر.');
+    if (!add.length) throw new Error(dup ? 'جميع الأسماء موجودة مسبقاً.' : 'الصق الأسماء أولاً، كل اسم بسطر.');
     await createMany('options', add);
     optionsCache = null;
     await log('إضافة قائمة', kind + ': ' + add.length + ' سطر');
@@ -1730,7 +1730,7 @@
         const have = {}; (cols.value || []).forEach(function (c) { have[c.name] = 1; });
         const miss = L.cols.filter(function (c) { return !have[c[0]]; });
         for (const c of miss) await graph('POST', '/sites/' + sid + '/lists/' + listIds[k] + '/columns', colDef(c), SETUP_SCOPES);
-        say('القائمة ' + L.name + ' موجودة' + (miss.length ? '، وانضافت ' + miss.length + ' أعمدة جديدة.' : '.'));
+        say('القائمة ' + L.name + ' موجودة' + (miss.length ? '، وأُضيفت ' + miss.length + ' أعمدة جديدة.' : '.'));
         continue;
       }
       const created = await graph('POST', '/sites/' + sid + '/lists', { displayName: L.name, columns: L.cols.map(colDef), list: { template: 'genericList' } }, SETUP_SCOPES);
